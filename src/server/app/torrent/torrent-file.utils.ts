@@ -2,9 +2,11 @@ import * as parseTorrentFile from '@ctrl/torrent-file';
 import { db } from '@server/db';
 import { torrentsTable } from '@server/db/schema';
 import { logger } from '@server/logger';
+import { batchInterceptor, createNetworkTimeout } from '@server/utils/batch-interceptor';
 import { createCacheAgent } from '@server/utils/undici';
 import { fetch } from 'undici';
 
+import { BATCH_DELAY, BATCH_SIZE } from '../ncore/ncore.constants';
 import type { DbTorrent, ParsedTorrentDetails } from './torrent.types';
 
 const CACHE_TTL = 1000 * 60 * 15; // 15 minutes
@@ -22,15 +24,18 @@ const cacheAgent = createCacheAgent(
     methods: ['GET'],
     retryAfter: true,
   },
+  [batchInterceptor({ batchSize: BATCH_SIZE, delayMs: BATCH_DELAY })],
 );
 
 export async function fetchTorrent(
   torrentUrl: string,
 ): Promise<{ torrentBuffer: Buffer }> {
+  // The timeout covers retries, but not the initial wait in the network batch queue.
+  const { dispatcher, signal, clear } = createNetworkTimeout(cacheAgent, FETCH_TIMEOUT);
   try {
     const response = await fetch(torrentUrl, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT),
-      dispatcher: cacheAgent,
+      signal,
+      dispatcher,
     });
     if (!response.ok) {
       throw new Error(
@@ -41,6 +46,8 @@ export async function fetchTorrent(
   } catch (error) {
     logger.error(`Failed to fetch torrent from URL ${torrentUrl}`, { error });
     throw new Error(`Failed to fetch torrent from URL ${torrentUrl}`, { cause: error });
+  } finally {
+    clear();
   }
 }
 

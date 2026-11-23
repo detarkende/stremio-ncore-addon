@@ -149,6 +149,43 @@ describe('Torrent file utils', () => {
     });
   });
 
+  it('starts the torrent timeout when a queued network request begins', async () => {
+    let requests = 0;
+    const server = createServer((_request, response) => {
+      requests += 1;
+      if (requests > 15) {
+        response.writeHead(200, { 'cache-control': 'no-store' });
+        response.end(SAMPLE_TORRENT_BUFFER);
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string')
+      throw new Error('Missing server address');
+    const actual = await vi.importActual<typeof undici>('undici');
+    vi.mocked(undici.fetch).mockImplementation(actual.fetch);
+
+    try {
+      const start = Date.now();
+      const results = await Promise.allSettled(
+        Array.from({ length: 16 }, () =>
+          fetchTorrent(`http://127.0.0.1:${address.port}/${randomUUID()}`),
+        ),
+      );
+      expect(Date.now() - start).toBeGreaterThanOrEqual(5000);
+      expect(results.filter((result) => result.status === 'rejected')).toHaveLength(15);
+      expect(results.filter((result) => result.status === 'fulfilled')).toEqual([
+        { status: 'fulfilled', value: { torrentBuffer: SAMPLE_TORRENT_BUFFER } },
+      ]);
+      expect(requests).toBe(16);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  }, 10_000);
+
   describe('downloadAndParseTorrent', () => {
     it('should download and parse torrent file from URL', async () => {
       fetchMock.mockResolvedValue(new Response(SAMPLE_TORRENT_BUFFER, { status: 200 }));

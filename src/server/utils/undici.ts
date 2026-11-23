@@ -19,8 +19,10 @@ let cacheStore = new cacheStores.SqliteCacheStore({ location: cacheDbPath });
 export function createCacheAgent(
   opts: Omit<Interceptors.CacheInterceptorOpts, 'store'> = {},
   retryOptions?: Interceptors.RetryInterceptorOpts,
+  networkInterceptors: Dispatcher.DispatcherComposeInterceptor[] = [],
 ): Dispatcher.ComposedDispatcher {
   const agent = new Agent().compose(
+    ...networkInterceptors,
     ...(retryOptions ? [interceptors.retry(retryOptions)] : []),
     // The last interceptor runs first, so retries happen on cache misses.
     interceptors.cache({ ...opts, store: cacheStore }),

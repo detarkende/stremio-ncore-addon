@@ -2,7 +2,6 @@ import { StreamType } from '@server/app/stream/stream.constants';
 import { env } from '@server/env';
 import { logger } from '@server/logger';
 import { getAllPromiseResults } from '@server/utils/get-all-promise-results';
-import { batchAsyncFunctions } from '@server/utils/process-in-batches';
 import { createCacheAgent } from '@server/utils/undici';
 import { JSDOM } from 'jsdom';
 import { fetch, FormData } from 'undici';
@@ -10,12 +9,7 @@ import { getSetCookies } from 'undici';
 
 import { downloadAndParseTorrent } from '../torrent/torrent-file.utils';
 import { NcoreTorrentDetails } from './ncore-torrent-details';
-import {
-  BATCH_DELAY,
-  BATCH_SIZE,
-  MOVIE_CATEGORY_FILTERS,
-  SERIES_CATEGORY_FILTERS,
-} from './ncore.constants';
+import { MOVIE_CATEGORY_FILTERS, SERIES_CATEGORY_FILTERS } from './ncore.constants';
 import { NcoreTorrentNotFoundError } from './ncore.errors';
 import {
   NcoreOrderBy,
@@ -132,19 +126,14 @@ export class NcoreService {
   }
 
   async _convertNcoreTorrentToTorrentDetails(ncoreTorrents: NcoreTorrent[]) {
-    const torrentDetailPromiseFns = ncoreTorrents.map((ncoreTorrent) => async () => {
+    const torrentDetailPromises = ncoreTorrents.map(async (ncoreTorrent) => {
       const { torrentFileData } = await downloadAndParseTorrent(
         ncoreTorrent.download_url,
       );
       return new NcoreTorrentDetails(ncoreTorrent, torrentFileData);
     });
-    const batchedPromises = batchAsyncFunctions({
-      batchSize: BATCH_SIZE,
-      delayMs: BATCH_DELAY,
-      functions: torrentDetailPromiseFns,
-    });
-
-    const [ncoreTorrentDetails, errors] = await getAllPromiseResults(batchedPromises);
+    const [ncoreTorrentDetails, errors] =
+      await getAllPromiseResults(torrentDetailPromises);
     if (errors.length > 0) {
       logger.warning('Encountered errors while fetching torrent details', {
         errors,
