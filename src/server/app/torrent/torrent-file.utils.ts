@@ -29,9 +29,10 @@ const cacheAgent = createCacheAgent(
 
 export async function fetchTorrent(
   torrentUrl: string,
+  timeoutMs = FETCH_TIMEOUT,
 ): Promise<{ torrentBuffer: Buffer }> {
   // The timeout covers retries, but not the initial wait in the network batch queue.
-  const { dispatcher, signal, clear } = createNetworkTimeout(cacheAgent, FETCH_TIMEOUT);
+  const { dispatcher, signal, clear } = createNetworkTimeout(cacheAgent, timeoutMs);
   try {
     const response = await fetch(torrentUrl, {
       signal,

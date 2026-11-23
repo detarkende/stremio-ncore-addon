@@ -47,7 +47,7 @@ describe('TorrentStore', () => {
     vi.spyOn(ncoreService, 'getTorrentUrlByNcoreId').mockImplementation(
       async (torrentSourceId) => `https://ncore.test/${torrentSourceId}`,
     );
-    torrentClient = new TorrentClient(0);
+    torrentClient = new TorrentClient({ torrentPort: 0, natPmp: false, natUpnp: false });
     torrentStore = new TorrentStore(ncoreService, torrentClient);
     userId = (await createTestUser()).id;
   });

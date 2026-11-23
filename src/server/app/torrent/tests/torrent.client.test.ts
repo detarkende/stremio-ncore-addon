@@ -40,7 +40,7 @@ describe('TorrentClient', async () => {
     fs.mkdirSync(tmpDir, { recursive: true });
     env.DOWNLOADS_DIR = tmpDir;
 
-    torrentClient = new TorrentClient(0);
+    torrentClient = new TorrentClient({ torrentPort: 0, natPmp: false, natUpnp: false });
     const { user } = await createTestUserWithSession();
     dbTorrent = insertNewTorrent({
       userId: user.id,
@@ -129,7 +129,7 @@ describe('TorrentClient', async () => {
       const downloadedPath = path.join(env.DOWNLOADS_DIR, file1Path);
       const expectedContent = Buffer.from(await files[0].arrayBuffer());
 
-      expect(fs.readFileSync(downloadedPath)).toEqual(expectedContent);
+      expect(fs.readFileSync(downloadedPath).equals(expectedContent)).toBe(true);
     });
 
     it('preloads the rest of a file after its configured threshold is reached', async () => {

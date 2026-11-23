@@ -14,11 +14,8 @@ export class TorrentClient {
   // Torrents that are currently being added to the client. This is used to prevent adding the same torrent multiple times concurrently.
   private pendingTorrents: Map<string, Promise<WebtorrentTorrent>> = new Map();
 
-  constructor(port?: number) {
-    this.webtorrent = new WebTorrent({
-      torrentPort: port,
-      utp: false,
-    });
+  constructor(options?: ConstructorParameters<typeof WebTorrent>[0]) {
+    this.webtorrent = new WebTorrent(options);
   }
 
   private setupVerifiedListener(
