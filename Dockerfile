@@ -8,6 +8,9 @@ RUN npm install -g pnpm
 
 FROM base AS build
 
+# Install build dependencies for native modules
+RUN apk add --no-cache python3 make g++ 
+
 RUN pnpm install --frozen-lockfile
 
 COPY . .
