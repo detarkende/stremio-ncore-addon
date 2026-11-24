@@ -1,5 +1,5 @@
 import { FieldError, Label, ListBox, Select } from '@heroui/react';
-import type { ComponentProps, Key, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { defaultFieldProps } from '../default-props';
 import { useFieldContext } from '../index';

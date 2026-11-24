@@ -1,4 +1,3 @@
-import { TorrentClient } from '@server/app/torrent/torrent.client';
 import { db } from '@server/db';
 import { torrentsTable } from '@server/db/schema';
 import { configureApp } from '@server/test-utils/config';
@@ -15,14 +14,12 @@ import { torrentStore } from '../../torrent';
 import * as torrentFileUtils from '../../torrent/torrent-file.utils';
 import { StreamType } from '../stream.constants';
 import { streamRoutes } from '../stream.routes';
-import * as streamUtils from '../stream.utils';
 
 describe('Stream routes', () => {
   const client = testClient(streamRoutes);
 
   const getTorrentsForQuerySpy = vi.spyOn(ncoreService, '_getTorrentsForQuery');
   const getTorrentUrlByNcoreIdSpy = vi.spyOn(ncoreService, 'getTorrentUrlByNcoreId');
-  const getCinemetaDataSpy = vi.spyOn(streamUtils, 'getCinemetaData');
   const downloadAndParseTorrentSpy = vi.spyOn(
     torrentFileUtils,
     'downloadAndParseTorrent',

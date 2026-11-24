@@ -1,6 +1,6 @@
 import { HttpStatusCode } from '@server/types/http';
 import { HTTPException } from 'hono/http-exception';
-import parseRange from 'range-parser';
+import { parse as parseRange, combineRanges } from 'range-parser';
 
 /**
  * Parses the Range header from a request and returns the start and end byte positions.
@@ -13,18 +13,18 @@ export const parseRangeHeader = (
   if (!rangeHeader) {
     rangeHeader = 'bytes=0-';
   }
-  const ranges = parseRange(fileSize, rangeHeader);
-  if (ranges === -1) {
-    throwRangeError('Unsatisfiable range header', fileSize);
-  }
-  if (ranges === -2) {
+  const { code, ranges } = parseRange(fileSize, rangeHeader);
+  if (code & 1) {
     throwRangeError('Malformed range header', fileSize);
   }
   if (ranges.length === 0) {
+    if (code === 2 || code === 3) {
+      throwRangeError('Unsatisfiable range header', fileSize);
+    }
     throwRangeError('No valid ranges found in range header', fileSize);
   }
 
-  const { start, end } = ranges[0];
+  const { start, end } = combineRanges(ranges)[0];
 
   return { start, end };
 };

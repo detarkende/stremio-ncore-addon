@@ -9,55 +9,55 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SetupRouteImport } from './routes/setup'
-import { Route as ConfiguredRouteRouteImport } from './routes/_configured/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ConfiguredLoginRouteImport } from './routes/_configured/login'
+import { Route as ConfiguredRouteRouteImport } from './routes/_configured/route'
+import { Route as SetupRouteImport } from './routes/setup'
 import { Route as ConfiguredAuthenticatedRouteRouteImport } from './routes/_configured/_authenticated/route'
+import { Route as ConfiguredLoginRouteImport } from './routes/_configured/login'
 import { Route as ConfiguredAuthenticatedAccountRouteImport } from './routes/_configured/_authenticated/account'
-import { Route as ConfiguredAuthenticatedTorrentsIndexRouteImport } from './routes/_configured/_authenticated/torrents/index'
 import { Route as ConfiguredAuthenticatedSettingsIndexRouteImport } from './routes/_configured/_authenticated/settings/index'
+import { Route as ConfiguredAuthenticatedTorrentsIndexRouteImport } from './routes/_configured/_authenticated/torrents/index'
 
-const SetupRoute = SetupRouteImport.update({
-  id: '/setup',
-  path: '/setup',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConfiguredRouteRoute = ConfiguredRouteRouteImport.update({
   id: '/_configured',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SetupRoute = SetupRouteImport.update({
+  id: '/setup',
+  path: '/setup',
   getParentRoute: () => rootRouteImport,
-} as any)
-const ConfiguredLoginRoute = ConfiguredLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => ConfiguredRouteRoute,
 } as any)
 const ConfiguredAuthenticatedRouteRoute =
   ConfiguredAuthenticatedRouteRouteImport.update({
     id: '/_authenticated',
     getParentRoute: () => ConfiguredRouteRoute,
   } as any)
+const ConfiguredLoginRoute = ConfiguredLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => ConfiguredRouteRoute,
+} as any)
 const ConfiguredAuthenticatedAccountRoute =
   ConfiguredAuthenticatedAccountRouteImport.update({
     id: '/account',
     path: '/account',
     getParentRoute: () => ConfiguredAuthenticatedRouteRoute,
   } as any)
-const ConfiguredAuthenticatedTorrentsIndexRoute =
-  ConfiguredAuthenticatedTorrentsIndexRouteImport.update({
-    id: '/torrents/',
-    path: '/torrents/',
-    getParentRoute: () => ConfiguredAuthenticatedRouteRoute,
-  } as any)
 const ConfiguredAuthenticatedSettingsIndexRoute =
   ConfiguredAuthenticatedSettingsIndexRouteImport.update({
     id: '/settings/',
     path: '/settings/',
+    getParentRoute: () => ConfiguredAuthenticatedRouteRoute,
+  } as any)
+const ConfiguredAuthenticatedTorrentsIndexRoute =
+  ConfiguredAuthenticatedTorrentsIndexRouteImport.update({
+    id: '/torrents/',
+    path: '/torrents/',
     getParentRoute: () => ConfiguredAuthenticatedRouteRoute,
   } as any)
 
@@ -114,11 +114,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/setup': {
-      id: '/setup'
-      path: '/setup'
-      fullPath: '/setup'
-      preLoaderRoute: typeof SetupRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_configured': {
@@ -128,25 +128,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguredRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/setup': {
+      id: '/setup'
+      path: '/setup'
+      fullPath: '/setup'
+      preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_configured/login': {
-      id: '/_configured/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof ConfiguredLoginRouteImport
-      parentRoute: typeof ConfiguredRouteRoute
     }
     '/_configured/_authenticated': {
       id: '/_configured/_authenticated'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof ConfiguredAuthenticatedRouteRouteImport
+      parentRoute: typeof ConfiguredRouteRoute
+    }
+    '/_configured/login': {
+      id: '/_configured/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof ConfiguredLoginRouteImport
       parentRoute: typeof ConfiguredRouteRoute
     }
     '/_configured/_authenticated/account': {
@@ -156,18 +156,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfiguredAuthenticatedAccountRouteImport
       parentRoute: typeof ConfiguredAuthenticatedRouteRoute
     }
-    '/_configured/_authenticated/torrents/': {
-      id: '/_configured/_authenticated/torrents/'
-      path: '/torrents'
-      fullPath: '/torrents/'
-      preLoaderRoute: typeof ConfiguredAuthenticatedTorrentsIndexRouteImport
-      parentRoute: typeof ConfiguredAuthenticatedRouteRoute
-    }
     '/_configured/_authenticated/settings/': {
       id: '/_configured/_authenticated/settings/'
       path: '/settings'
       fullPath: '/settings/'
       preLoaderRoute: typeof ConfiguredAuthenticatedSettingsIndexRouteImport
+      parentRoute: typeof ConfiguredAuthenticatedRouteRoute
+    }
+    '/_configured/_authenticated/torrents/': {
+      id: '/_configured/_authenticated/torrents/'
+      path: '/torrents'
+      fullPath: '/torrents/'
+      preLoaderRoute: typeof ConfiguredAuthenticatedTorrentsIndexRouteImport
       parentRoute: typeof ConfiguredAuthenticatedRouteRoute
     }
   }

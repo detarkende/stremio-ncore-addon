@@ -1,6 +1,5 @@
 allowUnusedPatches: true
 patchedDependencies:
-  '@types/parse-torrent': patches/@types__parse-torrent.patch
   '@types/stremio-addon-sdk': patches/@types__stremio-addon-sdk.patch
   'webtorrent': patches/webtorrent.patch
 allowBuilds:

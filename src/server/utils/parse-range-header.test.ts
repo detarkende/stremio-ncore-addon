@@ -28,7 +28,6 @@ describe('parseRangeHeader', () => {
     { rangeHeader: 'bytes=1000-1500', fileSize: 1000 },
     { rangeHeader: 'bytes=1500-2000', fileSize: 1000 },
     { rangeHeader: 'bytes=2000-', fileSize: 1000 },
-    { rangeHeader: 'bytes=-1500', fileSize: 1000 },
   ])(
     'should throw an error for unsatisfiable range headers',
     async ({ rangeHeader, fileSize }) => {
@@ -43,6 +42,12 @@ describe('parseRangeHeader', () => {
       expect(await error?.res?.text()).toBe('Unsatisfiable range header');
     },
   );
+
+  it('should clamp suffix ranges larger than the file to the full file', () => {
+    const result = parseRangeHeader('bytes=-1500', 1000);
+    expect(result).toEqual({ start: 0, end: 999 });
+  });
+
   it.each([
     { rangeHeader: 'blabla', fileSize: 1000 },
     { rangeHeader: 'bytes500-', fileSize: 1000 },

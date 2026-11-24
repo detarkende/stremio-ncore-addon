@@ -4,7 +4,6 @@ declare module 'webtorrent' {
 
   import type { default as Bitfield } from 'bitfield';
   import type { Wire } from 'bittorrent-protocol';
-  import type { Instance as ParseTorrent } from 'parse-torrent';
   import type { Instance as SimplePeer } from 'simple-peer';
 
   interface Options {
@@ -319,14 +318,11 @@ declare module 'webtorrent' {
     on(event: 'error', callback: (err: Error | string) => void): this;
 
     add(
-      torrent: string | Buffer | File | ParseTorrent,
+      torrent: string | Buffer | File,
       opts?: TorrentOptions,
       cb?: (torrent: Torrent) => void,
     ): Torrent;
-    add(
-      torrent: string | Buffer | File | ParseTorrent,
-      cb?: (torrent: Torrent) => void,
-    ): Torrent;
+    add(torrent: string | Buffer | File, cb?: (torrent: Torrent) => void): Torrent;
 
     seed(
       input:
