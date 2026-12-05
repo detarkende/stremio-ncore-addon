@@ -1,7 +1,6 @@
 allowUnusedPatches: true
 patchedDependencies:
   '@types/stremio-addon-sdk': patches/@types__stremio-addon-sdk.patch
-  'webtorrent': patches/webtorrent.patch
 allowBuilds:
   '@heroui/shared-utils': true
   '@parcel/watcher': true

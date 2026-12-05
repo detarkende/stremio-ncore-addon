@@ -39,7 +39,10 @@ export class TorrentStore {
 
   constructor(
     ncoreService: NcoreService,
-    torrentClient: TorrentClient = new TorrentClient({ torrentPort: env.TORRENT_PORT }),
+    torrentClient: TorrentClient = new TorrentClient({
+      torrentPort: env.TORRENT_PORT,
+      utp: env.UTP_ENABLED,
+    }),
   ) {
     this.torrentClient = torrentClient;
     this.ncoreService = ncoreService;

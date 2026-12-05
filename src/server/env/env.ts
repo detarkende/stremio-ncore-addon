@@ -17,6 +17,10 @@ const envSchema = z
       description:
         'The port used for torrent seeding. This is the port that will be used by the torrent client to seed torrents.',
     }),
+    UTP_ENABLED: z.stringbool().default(false).meta({
+      description:
+        'Whether to enable uTP (BEP29 uTorrent transport protocol) for torrent seeding.',
+    }),
     DOWNLOAD_WHOLE_FILE_THRESHOLD: z.coerce
       .number()
       .positive()

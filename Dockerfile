@@ -1,4 +1,4 @@
-FROM node:24-alpine AS base
+FROM node:24-trixie-slim AS base
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml .npmrc pnpm-workspace.yaml ./
@@ -8,8 +8,10 @@ RUN npm install -g pnpm
 
 FROM base AS build
 
-# Install build dependencies for native modules
-RUN apk add --no-cache python3 make g++ 
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN pnpm install --frozen-lockfile
 

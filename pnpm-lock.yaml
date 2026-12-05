@@ -6,7 +6,6 @@ settings:
 
 patchedDependencies:
   '@types/stremio-addon-sdk': 5c5c9aeb78421e13ba3c6ee17f28733343c0aff50f074a993d0485d28fa2ce22
-  webtorrent: 263e41f2dda2c44d06283513019f881c0406396c7ab7af7f87cc0dbfda027ace
 
 importers:
 
@@ -74,7 +73,7 @@ importers:
         version: 8.13.1
       webtorrent:
         specifier: ^3.0.21
-        version: 3.0.21(patch_hash=263e41f2dda2c44d06283513019f881c0406396c7ab7af7f87cc0dbfda027ace)(bare-buffer@3.7.3)(bare-url@2.5.8)
+        version: 3.0.21(bare-buffer@3.7.3)(bare-url@2.5.8)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -9337,7 +9336,7 @@ snapshots:
     dependencies:
       node-datachannel: 0.32.3
 
-  webtorrent@3.0.21(patch_hash=263e41f2dda2c44d06283513019f881c0406396c7ab7af7f87cc0dbfda027ace)(bare-buffer@3.7.3)(bare-url@2.5.8):
+  webtorrent@3.0.21(bare-buffer@3.7.3)(bare-url@2.5.8):
     dependencies:
       '@silentbot1/nat-api': 0.4.9
       '@thaunknown/simple-peer': 10.1.2
