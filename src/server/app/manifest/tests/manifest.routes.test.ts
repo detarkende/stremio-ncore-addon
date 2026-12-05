@@ -1,11 +1,12 @@
 import { configureApp } from '@server/test-utils/config';
 import { createTestUser } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 
 import { manifestRoutes } from '../manifest.routes';
 
 describe('Manifest routes', () => {
-  const client = testClient(manifestRoutes);
+  const client = testClient(manifestRoutes.onError(onErrorHandler));
 
   describe('GET /manifest.json', () => {
     it('should return 500 if server configuration is missing', async () => {

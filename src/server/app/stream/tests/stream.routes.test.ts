@@ -2,6 +2,7 @@ import { db } from '@server/db';
 import { torrentsTable } from '@server/db/schema';
 import { configureApp } from '@server/test-utils/config';
 import { createTestUser } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 import type {
   Torrent as WebtorrentTorrent,
@@ -16,7 +17,7 @@ import { StreamType } from '../stream.constants';
 import { streamRoutes } from '../stream.routes';
 
 describe('Stream routes', () => {
-  const client = testClient(streamRoutes);
+  const client = testClient(streamRoutes.onError(onErrorHandler));
 
   const getTorrentsForQuerySpy = vi.spyOn(ncoreService, '_getTorrentsForQuery');
   const getTorrentUrlByNcoreIdSpy = vi.spyOn(ncoreService, 'getTorrentUrlByNcoreId');

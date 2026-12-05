@@ -1,10 +1,10 @@
 import { zValidator } from '@hono/zod-validator';
 import { logger } from '@server/logger';
 import { HttpStatusCode } from '@server/types/http';
+import { AppError } from '@server/utils/errors';
 import { parseRangeHeader } from '@server/utils/parse-range-header';
 import { getCurrentRequestUrl } from '@server/utils/url';
 import { Hono } from 'hono';
-import { HTTPException } from 'hono/http-exception';
 import { getMimeType } from 'hono/utils/mime';
 
 import { useUrlTokenAuth } from '../auth/auth.middleware';
@@ -28,12 +28,10 @@ function throwFileNotFound({
   torrentName: string;
   filePath: string;
 }): never {
-  logger.error('File not found in torrent when trying to play', {
-    infoHash,
-    torrentName,
-    filePath,
-  });
-  throw new HTTPException(HttpStatusCode.NOT_FOUND);
+  throw new AppError(
+    `Could not find requested file "${filePath}" in torrent "${torrentName}" (${infoHash})`,
+    { statusCode: HttpStatusCode.NOT_FOUND },
+  );
 }
 
 export const streamRoutes = new Hono()

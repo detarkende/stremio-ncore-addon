@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
-import { logger } from '@server/logger';
 import mentalistMock from '@server/mocks/torrents/mentalist';
 import { fetchMock } from '@server/test-utils/fetch-mock';
 import * as undici from 'undici';
@@ -41,18 +40,8 @@ describe('Torrent file utils', () => {
       fetchMock.mockResolvedValue(new Response('Not found', { status: 404 }));
 
       await expect(fetchTorrent(TORRENT_URL)).rejects.toThrow(
-        `Failed to fetch torrent from URL ${TORRENT_URL}`,
+        `Failed to fetch torrent from URL "${TORRENT_URL}"`,
       );
-      const loggerErrorMock = vi.mocked(logger.error);
-      expect(loggerErrorMock).toHaveBeenCalledTimes(1);
-      expect(loggerErrorMock.mock.calls[0]).toMatchInlineSnapshot(`
-        [
-          "Failed to fetch torrent from URL http://example.com/test.torrent",
-          {
-            "error": [Error: Failed to fetch torrent from URL http://example.com/test.torrent. Status: 404],
-          },
-        ]
-      `);
     });
   });
 

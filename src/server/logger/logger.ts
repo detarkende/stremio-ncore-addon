@@ -1,34 +1,41 @@
-import {
-  configure,
-  getConsoleSink,
-  getLogger,
-  getLogLevels,
-  jsonLinesFormatter,
-} from '@logtape/logtape';
-import { getPrettyFormatter } from '@logtape/pretty';
+import { styleText } from 'node:util';
 
-const isDev = process.env.NODE_ENV === 'development';
+import { logLevels, logLevelFunctions, type LogLevel } from './logger.constants';
 
-await configure({
-  sinks: {
-    console: getConsoleSink({
-      formatter: isDev
-        ? getPrettyFormatter({ timestamp: 'date-time', properties: true })
-        : jsonLinesFormatter,
-    }),
-  },
-  loggers: [
-    { category: ['logtape', 'meta'], sinks: ['console'], lowestLevel: 'error' },
-    { category: 'sna.server', sinks: ['console'], lowestLevel: isDev ? 'debug' : 'info' },
-    {
-      category: 'sna.request',
-      sinks: ['console'],
-      lowestLevel: isDev ? 'debug' : 'info',
-    },
-  ],
-});
+export class Logger {
+  #lowestLogLevelIndex: number;
 
-export const logger = getLogger(['sna.server']);
-export const requestLogger = getLogger(['sna.request']);
+  constructor(level: LogLevel) {
+    this.#lowestLogLevelIndex = logLevels.indexOf(level);
+  }
 
-export const logLevels = getLogLevels();
+  #log(level: LogLevel, message: string, ...details: unknown[]) {
+    if (logLevels.indexOf(level) < this.#lowestLogLevelIndex) return;
+    const { logFunction, label, labelStyles } = logLevelFunctions[level];
+    const date = new Date().toISOString().split('.')[0].replace('T', ' ');
+    const styledLabel = styleText(labelStyles, ` ${label.padEnd(5)} `);
+    logFunction(`${date} | ${styledLabel} ${message}`, ...details);
+  }
+
+  setLogLevel(level: LogLevel) {
+    this.#lowestLogLevelIndex = logLevels.indexOf(level);
+  }
+
+  debug(message: string, ...details: unknown[]) {
+    this.#log('debug', message, ...details);
+  }
+  info(message: string, ...details: unknown[]) {
+    this.#log('info', message, ...details);
+  }
+  warn(message: string, ...details: unknown[]) {
+    this.#log('warn', message, ...details);
+  }
+  error(message: string, ...details: unknown[]) {
+    this.#log('error', message, ...details);
+  }
+  fatal(message: string, ...details: unknown[]) {
+    this.#log('fatal', message, ...details);
+  }
+}
+
+export const logger = new Logger(logLevels[0]); // Default to the lowest log level (debug) Will be set later based on environment variable

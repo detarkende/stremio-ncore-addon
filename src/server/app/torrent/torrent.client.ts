@@ -1,5 +1,5 @@
 import { env } from '@server/env';
-import { logger } from '@server/logger';
+import { AppError } from '@server/utils/errors';
 import {
   type Torrent as WebtorrentTorrent,
   type Instance as WebtorrentInstance,
@@ -83,10 +83,12 @@ export class TorrentClient {
       this.setupPreloadListeners(torrent);
       return torrent;
     } catch (error: unknown) {
-      logger.error(`Failed to add torrent "${dbTorrent.name}"`, { error });
-      throw new Error(`Failed to add torrent "${dbTorrent.name}"`, {
-        cause: error,
-      });
+      throw new AppError(
+        `Failed to add torrent "${dbTorrent.name}" (${dbTorrent.infoHash})`,
+        {
+          cause: error,
+        },
+      );
     }
   }
 

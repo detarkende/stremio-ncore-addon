@@ -5,6 +5,7 @@ import { db } from '@server/db';
 import { torrentsTable, usersTable, usersTorrentsTable } from '@server/db/schema';
 import { env } from '@server/env';
 import { logger } from '@server/logger/logger';
+import { AppError } from '@server/utils/errors';
 import { getHighestCommonDir } from '@server/utils/files';
 import { sql } from 'drizzle-orm';
 import { eq } from 'drizzle-orm/sql/expressions/conditions';
@@ -124,7 +125,7 @@ export class TorrentStore {
     return torrent ? this.mapWebtorrentToResponse(torrent) : null;
   }
 
-  public async deleteTorrent(infoHash: string): Promise<Error | null> {
+  public async deleteTorrent(infoHash: string): Promise<void> {
     try {
       // if there is a pending initialization for this torrent, wait for it to complete before deleting
       if (this.pendingTorrentInitializations.has(infoHash)) {
@@ -148,10 +149,8 @@ export class TorrentStore {
       rmSync(join(env.DOWNLOADS_DIR, torrentDir), { recursive: true });
       clientTorrent?.destroy();
       db.delete(torrentsTable).where(eq(torrentsTable.infoHash, infoHash)).run();
-      return null;
     } catch (error) {
-      logger.error(`Failed to delete torrent: ${infoHash}`, { infoHash, error });
-      return error as Error;
+      throw new AppError(`Failed to delete torrent: "${infoHash}"`, { cause: error });
     }
   }
 
@@ -221,19 +220,16 @@ export class TorrentStore {
     const unnecessaryTorrents = await this.getUnnecessaryTorrents();
     const results: DeleteUnnecessaryTorrentsResponse = { deleted: [], failed: [] };
     for (const torrent of unnecessaryTorrents) {
-      const error = await this.deleteTorrent(torrent.infoHash);
-      if (error) {
-        logger.error(
-          `Failed to delete unnecessary torrent: ${torrent.name || torrent.infoHash}`,
-          {
-            infoHash: torrent.infoHash,
-            error,
-          },
-        );
-        results.failed.push({ torrent, error });
-      } else {
+      try {
+        await this.deleteTorrent(torrent.infoHash);
         logger.info(`Deleted unnecessary torrent: ${torrent.name || torrent.infoHash}`);
         results.deleted.push(torrent);
+      } catch (error: unknown) {
+        logger.error(
+          `Failed to delete unnecessary torrent: "${torrent.name || torrent.infoHash}"`,
+          error,
+        );
+        results.failed.push({ torrent, error: error as Error });
       }
     }
     return results;
@@ -248,7 +244,7 @@ export class TorrentStore {
         await this.torrentClient.addTorrent(torrent, false, this.onVerified);
         logger.info(`Successfully loaded existing torrent: ${torrent.name}`);
       } catch (error) {
-        logger.error(`Failed to load existing torrent: ${torrent.name}`, { error });
+        logger.error(`Failed to load existing torrent: ${torrent.name}`, error);
       }
     }
   }

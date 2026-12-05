@@ -1,4 +1,3 @@
-import { HttpStatusCode } from '@server/types/http';
 import { Hono } from 'hono';
 
 import { useCookieAuth } from '../auth';
@@ -27,15 +26,6 @@ export const torrentRoutes = new Hono()
   })
   .delete('/torrents/:infoHash', useCookieAuth('adminOnly'), async (c) => {
     const { infoHash } = c.req.param();
-    let deleteError = await torrentStore.deleteTorrent(infoHash);
-    if (deleteError) {
-      return c.json(
-        { message: deleteError.message, cause: deleteError.cause },
-        { status: HttpStatusCode.INTERNAL_SERVER_ERROR },
-      );
-    }
-    return c.json(
-      { message: 'Successfully deleted torrent.' },
-      { status: HttpStatusCode.OK },
-    );
+    await torrentStore.deleteTorrent(infoHash);
+    return c.json({ message: 'Successfully deleted torrent.' });
   });

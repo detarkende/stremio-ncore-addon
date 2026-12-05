@@ -1,8 +1,9 @@
-import { logger } from '@server/logger';
+import { logger, logLevels } from '@server/logger';
 import { z } from 'zod/v4';
 
 const envSchema = z
   .object({
+    LOG_LEVEL: z.enum(logLevels).default('info'),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().default(3000).meta({
       description:
@@ -89,6 +90,7 @@ export function loadEnv(processEnv: NodeJS.ProcessEnv) {
     process.exit(1);
   }
   env = envParseResult.data;
+  logger.setLogLevel(env.LOG_LEVEL);
 
   logger.info('Environment variables parsed and loaded successfully.');
 }

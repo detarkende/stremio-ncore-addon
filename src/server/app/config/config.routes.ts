@@ -2,9 +2,9 @@ import { zValidator } from '@hono/zod-validator';
 import { db } from '@server/db';
 import { usersTable } from '@server/db/schema';
 import { configurationTable } from '@server/db/schema';
-import { logger } from '@server/logger';
 import { createConfigSchema, updateConfigSchema } from '@server/schemas/config.schema';
 import { HttpStatusCode } from '@server/types/http';
+import { AppError } from '@server/utils/errors';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -62,9 +62,8 @@ export const configRoutes = new Hono()
         torrentStore.deleteUnnecessaryTorrents.bind(torrentStore),
       );
     } catch (error) {
-      logger.error('Failed to save configuration or create admin user', { error });
-      throw new HTTPException(HttpStatusCode.INTERNAL_SERVER_ERROR, {
-        message: 'An error occurred during setup.',
+      throw new AppError('Failed to save configuration or create admin user', {
+        cause: error,
       });
     }
     return c.json({ message: 'Setup completed successfully.' }, HttpStatusCode.CREATED);
@@ -90,10 +89,7 @@ export const configRoutes = new Hono()
         );
         return c.json(updatedConfig);
       } catch (error) {
-        logger.error('Failed to update configuration', { error });
-        throw new HTTPException(HttpStatusCode.INTERNAL_SERVER_ERROR, {
-          message: 'An error occurred while updating configuration.',
-        });
+        throw new AppError('Failed to update configuration', { cause: error });
       }
     },
   )

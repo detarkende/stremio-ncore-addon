@@ -5,9 +5,9 @@ const { logger } = await import('./logger');
 const { torrentStore } = await import('./app/torrent');
 const { createDbInstance } = await import('./db/client');
 
-logger.info('Initializing database...');
+logger.debug('Initializing database...');
 createDbInstance();
 
-logger.info('Loading existing torrents from database...');
+logger.debug('Loading existing torrents from database...');
 await torrentStore.loadExistingTorrents();
-logger.info('Initialization complete.');
+logger.debug('Initialization complete.');

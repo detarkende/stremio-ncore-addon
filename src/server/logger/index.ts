@@ -1,2 +1,2 @@
-export { logger, logLevels } from './logger';
-export { requestLoggerMiddleware } from './request-logger.middleware';
+export { logger } from './logger';
+export { logLevels } from './logger.constants';

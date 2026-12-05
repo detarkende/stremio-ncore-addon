@@ -7,6 +7,7 @@ import {
   createTestUserWithSession,
   getTestUserById,
 } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 
 import { userRoutes } from '../user.routes';
@@ -22,7 +23,7 @@ vi.mock('@server/env', () => ({
 }));
 
 describe('User routes', () => {
-  const client = testClient(userRoutes);
+  const client = testClient(userRoutes.onError(onErrorHandler));
 
   describe('GET /api/users', () => {
     it('should return all users', async () => {

@@ -45,16 +45,14 @@ export class HttpsService {
       const json = await req.json();
       const parseResult = localIpResponseSchema.safeParse(json);
       if (!parseResult.success) {
-        logger.error('Failed to parse local IP keys', { error: parseResult.error });
+        logger.error('Failed to parse local IP keys', parseResult.error);
         return null;
       }
       logger.info('Found local-ip keys');
       this.localIpDetails = parseResult.data;
       return parseResult.data;
     } catch (error) {
-      logger.error('Failed to fetch local IP keys:', {
-        error: this.formatError(error),
-      });
+      logger.error(`Failed to fetch local IP keys: ${this.formatError(error)}`);
     }
     return null;
   }
@@ -62,7 +60,7 @@ export class HttpsService {
   private formatError(error: unknown): string {
     if (error instanceof TypeError) {
       if ('hostname' in error) {
-        return `Failed to fetch: ${error.hostname} ${error.message}`;
+        return `${error.hostname} ${error.message}`;
       }
     }
     if (error instanceof Error) {

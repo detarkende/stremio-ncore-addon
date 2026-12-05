@@ -3,6 +3,7 @@ import { db } from '@server/db';
 import { torrentsTable } from '@server/db/schema';
 import { logger } from '@server/logger';
 import { batchInterceptor, createNetworkTimeout } from '@server/utils/batch-interceptor';
+import { AppError } from '@server/utils/errors';
 import { createCacheAgent } from '@server/utils/undici';
 import { fetch } from 'undici';
 
@@ -39,14 +40,15 @@ export async function fetchTorrent(
       dispatcher,
     });
     if (!response.ok) {
-      throw new Error(
+      throw new AppError(
         `Failed to fetch torrent from URL ${torrentUrl}. Status: ${response.status}`,
       );
     }
     return { torrentBuffer: Buffer.from(await response.arrayBuffer()) };
   } catch (error) {
-    logger.error(`Failed to fetch torrent from URL ${torrentUrl}`, { error });
-    throw new Error(`Failed to fetch torrent from URL ${torrentUrl}`, { cause: error });
+    throw new AppError(`Failed to fetch torrent from URL "${torrentUrl}"`, {
+      cause: error,
+    });
   } finally {
     clear();
   }
@@ -74,7 +76,7 @@ export async function downloadAndParseTorrent(torrentUrl: string): Promise<{
   torrentFileData: ParsedTorrentDetails;
 }> {
   try {
-    logger.info(`Fetching and parsing torrent from URL ${torrentUrl}`);
+    logger.debug(`Fetching and parsing torrent from URL ${torrentUrl}`);
     const { torrentBuffer } = await fetchTorrent(torrentUrl);
     const torrentFileData = parseTorrentBuffer(torrentBuffer);
     return {
@@ -82,8 +84,7 @@ export async function downloadAndParseTorrent(torrentUrl: string): Promise<{
       torrentFileData,
     };
   } catch (error) {
-    logger.error('Failed to fetch and parse torrent', { error });
-    throw new Error('Failed to fetch and parse torrent', { cause: error });
+    throw new AppError('Failed to fetch and parse torrent', { cause: error });
   }
 }
 

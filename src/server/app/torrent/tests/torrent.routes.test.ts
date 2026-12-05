@@ -2,13 +2,14 @@ import { SESSION_COOKIE_NAME } from '@server/app/auth/auth.constants';
 import type { Torrent, TorrentWithViewers } from '@server/app/torrent/torrent.types';
 import { UserRole } from '@server/app/user/user.types';
 import { createTestUserWithSession } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 
 import { torrentRoutes } from '../torrent.routes';
 import { torrentStore } from '../torrent.store';
 
 describe('Torrent routes', () => {
-  const client = testClient(torrentRoutes);
+  const client = testClient(torrentRoutes.onError(onErrorHandler));
   const torrents: Torrent[] = [
     {
       infoHash: 'info-hash',
@@ -110,7 +111,7 @@ describe('Torrent routes', () => {
       const { token } = await createTestUserWithSession({ role: UserRole.ADMIN });
       const deleteTorrentSpy = vi
         .spyOn(torrentStore, 'deleteTorrent')
-        .mockResolvedValue(null);
+        .mockResolvedValue();
 
       const response = await client.api.torrents[':infoHash'].$delete(
         { param: { infoHash: 'info-hash' } },
@@ -126,7 +127,7 @@ describe('Torrent routes', () => {
 
     it('should return 500 when deleting a torrent fails', async () => {
       const { token } = await createTestUserWithSession({ role: UserRole.ADMIN });
-      vi.spyOn(torrentStore, 'deleteTorrent').mockResolvedValue(
+      vi.spyOn(torrentStore, 'deleteTorrent').mockRejectedValue(
         new Error('Torrent not found'),
       );
 
@@ -136,7 +137,7 @@ describe('Torrent routes', () => {
       );
 
       expect(response.status).toBe(500);
-      expect(await response.json()).toEqual({ message: 'Torrent not found' });
+      expect(await response.text()).toBe('Torrent not found');
     });
   });
 

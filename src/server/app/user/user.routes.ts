@@ -1,7 +1,6 @@
 import { zValidator } from '@hono/zod-validator';
 import { db } from '@server/db';
 import { usersTable } from '@server/db/schema';
-import { logger } from '@server/logger';
 import {
   createUserSchema,
   updatePasswordSchema,
@@ -9,6 +8,7 @@ import {
 } from '@server/schemas/user.schema';
 import { HttpStatusCode } from '@server/types/http';
 import { User } from '@server/types/user';
+import { AppError } from '@server/utils/errors';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 
@@ -56,11 +56,7 @@ export const userRoutes = new Hono()
           .returning();
         return c.json(new User(createdUser), HttpStatusCode.CREATED);
       } catch (error) {
-        logger.error('Error creating user', { error });
-        return c.json(
-          { success: false, message: 'Failed to create user.' },
-          HttpStatusCode.INTERNAL_SERVER_ERROR,
-        );
+        throw new AppError('Failed to create user', { cause: error });
       }
     },
   )
@@ -80,11 +76,7 @@ export const userRoutes = new Hono()
           .returning();
         return c.json(new User(updatedUser));
       } catch (error) {
-        logger.error('Error updating user', { error });
-        return c.json(
-          { message: 'Failed to update user.' },
-          HttpStatusCode.INTERNAL_SERVER_ERROR,
-        );
+        throw new AppError('Failed to update user', { cause: error });
       }
     },
   )
@@ -105,11 +97,7 @@ export const userRoutes = new Hono()
           .where(eq(usersTable.id, userFromUrl.id));
         return c.json({ message: 'Password updated successfully' });
       } catch (error) {
-        logger.error('Error updating user password', { error });
-        return c.json(
-          { message: 'Failed to update password.' },
-          HttpStatusCode.INTERNAL_SERVER_ERROR,
-        );
+        throw new AppError('Failed to update password', { cause: error });
       }
     },
   )
@@ -130,11 +118,7 @@ export const userRoutes = new Hono()
           .where(eq(usersTable.id, userFromUrl.id));
         return c.json({ apiToken: newToken });
       } catch (error) {
-        logger.error('Error rotating user token', { error });
-        return c.json(
-          { message: 'Failed to rotate user token.' },
-          HttpStatusCode.INTERNAL_SERVER_ERROR,
-        );
+        throw new AppError('Failed to rotate user token', { cause: error });
       }
     },
   )
@@ -152,10 +136,6 @@ export const userRoutes = new Hono()
       await db.delete(usersTable).where(eq(usersTable.id, userFromUrl.id));
       return c.json({ message: 'User deleted successfully' });
     } catch (error) {
-      logger.error('Error deleting user', { error });
-      return c.json(
-        { message: 'Failed to delete user.' },
-        HttpStatusCode.INTERNAL_SERVER_ERROR,
-      );
+      throw new AppError('Failed to delete user', { cause: error });
     }
   });

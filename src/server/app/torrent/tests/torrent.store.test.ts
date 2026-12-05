@@ -151,9 +151,8 @@ describe('TorrentStore', () => {
       const downloadDir = path.join(env.DOWNLOADS_DIR, 'First.Movie');
       fs.mkdirSync(downloadDir, { recursive: true });
 
-      const result = await torrentStore.deleteTorrent(request.infoHash);
+      await expect(torrentStore.deleteTorrent(request.infoHash)).resolves.not.toThrow();
 
-      expect(result).toBeNull();
       expect(await torrentStore.getTorrent(request.infoHash)).toBeNull();
       expect(fs.existsSync(downloadDir)).toBe(false);
       expect(

@@ -1,6 +1,7 @@
 import { StreamType } from '@server/app/stream/stream.constants';
 import { env } from '@server/env';
 import { logger } from '@server/logger';
+import { AppError } from '@server/utils/errors';
 import { getAllPromiseResults } from '@server/utils/get-all-promise-results';
 import { createCacheAgent } from '@server/utils/undici';
 import { JSDOM } from 'jsdom';
@@ -10,7 +11,7 @@ import { getSetCookies } from 'undici';
 import { downloadAndParseTorrent } from '../torrent/torrent-file.utils';
 import { NcoreTorrentDetails } from './ncore-torrent-details';
 import { MOVIE_CATEGORY_FILTERS, SERIES_CATEGORY_FILTERS } from './ncore.constants';
-import { NcoreTorrentNotFoundError } from './ncore.errors';
+import { NcoreLoginError, NcoreTorrentNotFoundError } from './ncore.errors';
 import {
   NcoreOrderBy,
   NcoreSearchBy,
@@ -44,7 +45,7 @@ export class NcoreService {
         ) {
           return this._cookiesCache.pass;
         }
-        logger.info(`Fetching cookies for nCore user "${username}"`);
+        logger.debug(`Fetching nCore cookies`);
         const body = new FormData();
         body.append('set_lang', 'hu');
         body.append('submitted', '1');
@@ -59,27 +60,18 @@ export class NcoreService {
 
         const setCookies = getSetCookies(resp.headers);
         if (!setCookies.length) {
-          logger.error(
-            `No Set-Cookie header received when logging in to nCore for user "${username}"`,
-            {
-              status: resp.status,
-              headers: resp.headers,
-            },
-          );
-          throw new Error('No Set-Cookie header received', {
-            cause: { status: resp.status, headers: resp.headers, username },
+          throw new NcoreLoginError('No Set-Cookie header received', {
+            status: resp.status,
+            headers: resp.headers,
           });
         }
 
         const passCookie = setCookies.find(({ name }) => name === 'pass');
 
         if (!passCookie || passCookie.value === 'deleted') {
-          logger.error(`Failed to log in to nCore for user "${username}"`, {
+          throw new NcoreLoginError('No pass cookie found', {
             status: resp.status,
             headers: resp.headers,
-          });
-          throw new Error('No pass cookie found', {
-            cause: { passCookie, status: resp.status, headers: resp.headers, username },
           });
         }
         const fullCookieString = setCookies
@@ -89,11 +81,10 @@ export class NcoreService {
         if (passCookie.expires) {
           this._cookiesCache.cookieExpirationDate = Number(passCookie.expires);
         }
-        logger.info(`Successfully fetched cookies for nCore user "${username}"`);
+        logger.debug(`Successfully fetched nCore cookies`);
         return fullCookieString;
       } catch (error) {
-        logger.error('Failed to get cookies from nCore', { error });
-        throw new Error('Failed to get cookies from nCore', { cause: error });
+        throw new NcoreLoginError('Failed to get cookies from nCore', { cause: error });
       }
     }
   }
@@ -135,9 +126,7 @@ export class NcoreService {
     const [ncoreTorrentDetails, errors] =
       await getAllPromiseResults(torrentDetailPromises);
     if (errors.length > 0) {
-      logger.warning('Encountered errors while fetching torrent details', {
-        errors,
-      });
+      logger.error('Encountered errors while fetching torrent details', errors);
     }
     return ncoreTorrentDetails;
   }
@@ -178,7 +167,7 @@ export class NcoreService {
   }
 
   public async getTorrentUrlByNcoreId(ncoreId: string): Promise<string> {
-    logger.info(`Getting torrent URL for nCore ID ${ncoreId}`);
+    logger.debug(`Getting torrent URL for nCore ID "${ncoreId}"`);
     const cookies = await this._getCookies();
     try {
       const response = await fetch(
@@ -192,16 +181,12 @@ export class NcoreService {
         },
       );
       if (!response.ok) {
-        logger.error(`Failed to fetch torrent details page`, {
-          status: response.status,
-          ncoreId,
-        });
-        throw new Error('Failed to fetch torrent details page', {
-          cause: { status: response.status, ncoreId },
-        });
+        throw new AppError(
+          `Request for the torrent details page of nCore ID "${ncoreId}" failed with status ${response.status}.`,
+        );
       }
       const html = await response.text();
-      logger.info(`Successfully fetched torrent details page`, { ncoreId });
+      logger.debug(`Successfully fetched torrent details page for nCore ID "${ncoreId}"`);
       const { document } = new JSDOM(html).window;
 
       const errorTitleBox = document.querySelector('.fobox_fej');
@@ -220,22 +205,23 @@ export class NcoreService {
       const downloadLinkElement = document.querySelector('.download > a');
       const downloadLinkHref = downloadLinkElement?.getAttribute('href');
       if (!downloadLinkElement || !downloadLinkHref) {
-        throw new Error('Failed to find download link on torrent details page', {
+        throw new AppError('Failed to find download link on torrent details page', {
           cause: { ncoreId },
         });
       }
       const downloadLink = `${env.NCORE_URL}/${downloadLinkHref}`;
-      logger.info(`Successfully extracted torrent download URL`, {
-        ncoreId,
-        downloadLink,
-      });
+      logger.debug(
+        `Successfully extracted torrent download URL for nCore ID "${ncoreId}"`,
+      );
       return downloadLink;
     } catch (error) {
       if (error instanceof NcoreTorrentNotFoundError) {
         throw error;
       } else {
-        logger.error(`Failed to get torrent URL from nCore`, { error, ncoreId });
-        throw new Error('Failed to get torrent URL from nCore', { cause: error });
+        throw new AppError(
+          `Failed to get torrent URL from nCore for nCore ID "${ncoreId}"`,
+          { cause: error },
+        );
       }
     }
   }
@@ -251,11 +237,11 @@ export class NcoreService {
       } catch (e) {
         if (e instanceof NcoreTorrentNotFoundError) {
           logger.warn(
-            `Torrent not found for nCore ID ${ncoreId}. Marking as not seed-required`,
+            `Torrent not found for nCore ID "${ncoreId}". Marking as not seed-required`,
             { ncoreId },
           );
         } else {
-          throw new Error(`Failed to get torrent info hash for nCore ID ${ncoreId}`, {
+          throw new AppError(`Failed to get torrent info hash for nCore ID ${ncoreId}`, {
             cause: e,
           });
         }
@@ -265,7 +251,7 @@ export class NcoreService {
   }
 
   public async getSeedRequiredNcoreIds(): Promise<string[]> {
-    logger.info(`Getting seed-required nCore IDs`);
+    logger.debug(`Getting seed-required nCore IDs`);
     const cookie = await this._getCookies();
 
     try {
@@ -291,8 +277,7 @@ export class NcoreService {
 
       return seedRequiredNcoreIds;
     } catch (error) {
-      logger.error('Failed to get seed-required nCore IDs', { error });
-      throw new Error('Failed to get seed-required nCore IDs', { cause: error });
+      throw new AppError('Failed to get seed-required nCore IDs', { cause: error });
     }
   }
 
@@ -314,7 +299,7 @@ export class NcoreService {
       logger.info(`nCore is accessible`);
       return true;
     } catch (error) {
-      logger.error('Failed to access nCore', { error });
+      logger.error('Failed to access nCore', error);
       return false;
     }
   }

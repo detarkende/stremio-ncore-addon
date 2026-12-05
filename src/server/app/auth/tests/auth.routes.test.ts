@@ -2,13 +2,14 @@ import { UserRole } from '@server/app/user/user.types';
 import { hashPassword } from '@server/app/user/user.utils';
 import type { LoginCredentials } from '@server/schemas/login.schema';
 import { createTestUser, createTestUserWithSession } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 
 import { SESSION_COOKIE_NAME } from '../auth.constants';
 import { authRoutes } from '../auth.routes';
 
 describe('Auth routes', () => {
-  const client = testClient(authRoutes);
+  const client = testClient(authRoutes.onError(onErrorHandler));
   describe('POST /api/login', () => {
     it.each([
       { role: UserRole.ADMIN, roleName: 'admin' },

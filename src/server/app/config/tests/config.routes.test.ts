@@ -5,6 +5,7 @@ import { db } from '@server/db';
 import { configurationTable, usersTable } from '@server/db/schema';
 import { configureApp } from '@server/test-utils/config';
 import { createTestUserWithSession } from '@server/test-utils/users';
+import { onErrorHandler } from '@server/utils/errors';
 import { testClient } from 'hono/testing';
 import type { MockInstance } from 'vitest';
 
@@ -13,7 +14,7 @@ import { configRoutes } from '../config.routes';
 import { deleteOldTorrentsScheduler } from '../config.schedule';
 
 describe('Config Routes', () => {
-  const client = testClient(configRoutes);
+  const client = testClient(configRoutes.onError(onErrorHandler));
 
   describe('GET /config/is-configured', () => {
     it('should return isConfigured as false when no configuration exists', async () => {
@@ -237,7 +238,9 @@ describe('Config Routes', () => {
       });
 
       expect(response.status).toBe(500);
-      expect(await response.text()).toEqual('An error occurred during setup.');
+      expect(await response.text()).toEqual(
+        'Failed to save configuration or create admin user',
+      );
       expect(db.select().from(configurationTable).all().length).toBe(0);
       expect(db.select().from(usersTable).all().length).toBe(0);
     });

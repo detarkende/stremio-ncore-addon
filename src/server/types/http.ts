@@ -1,21 +1,5 @@
 export const HttpStatusCode = {
   /**
-   * This interim response indicates that the client should continue the request or ignore the response if the request is already finished.
-   */
-  CONTINUE: 100,
-  /**
-   * This code is sent in response to an Upgrade request header from the client and indicates the protocol the server is switching to.
-   */
-  SWITCHING_PROTOCOLS: 101,
-  /**
-   * This code indicates that the server has received and is processing the request, but no response is available yet.
-   */
-  PROCESSING: 102,
-  /**
-   * This status code is primarily intended to be used with the Link header, letting the user agent start preloading resources while the server prepares a response or preconnect to an origin from which the page will need resources.
-   */
-  EARLY_HINTS: 103,
-  /**
    * The request succeeded. The result meaning of "success" depends on the HTTP method:
    *
    * * `GET`: The resource has been fetched and transmitted in the message body.

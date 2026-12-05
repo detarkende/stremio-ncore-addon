@@ -15,15 +15,16 @@ import { streamRoutes } from './app/stream';
 import { torrentRoutes } from './app/torrent';
 import { userRoutes } from './app/user';
 import { env } from './env';
-import { logger, requestLoggerMiddleware } from './logger';
+import { logger } from './logger';
 import { registerGracefulShutdown } from './shutdown';
+import { onErrorHandler } from './utils/errors';
 
 const app = new Hono();
 app.use(contextStorage()).use(cors());
 // Only log API requests to avoid cluttering the logs with frontend asset requests
 
 export const apiRoutes = app
-  .use('/api/*', requestLoggerMiddleware)
+  .onError(onErrorHandler)
   .route('/', manifestRoutes)
   .route('/', userRoutes)
   .route('/', authRoutes)

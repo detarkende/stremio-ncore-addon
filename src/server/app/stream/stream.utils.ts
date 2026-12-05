@@ -2,6 +2,7 @@ import type { Resolution } from '@server/app/user/user.types';
 import { Language } from '@server/app/user/user.types';
 import { env } from '@server/env';
 import { formatBytes } from '@server/utils/bytes';
+import { AppError } from '@server/utils/errors';
 import { rateList } from '@server/utils/rate-list';
 import type { Stream } from 'stremio-addon-sdk';
 import { fetch } from 'undici';
@@ -19,16 +20,16 @@ export async function getCinemetaData(
     const cinemetaUrl = `${env.CINEMETA_URL}/meta/${type}/${imdbId}.json`;
     const response = await fetch(cinemetaUrl);
     if (!response.ok) {
-      throw new Error('Failed to fetch metadata from Cinemeta.', { cause: response });
+      throw new AppError('Failed to fetch metadata from Cinemeta.', { cause: response });
     }
     const respionseData = await response.json();
     const parseResult = cinemetaResponseSchema.safeParse(respionseData);
     if (parseResult.success) {
       return parseResult.data;
     }
-    throw new Error('Invalid response from Cinemeta', { cause: parseResult.error });
+    throw new AppError('Invalid response from Cinemeta', { cause: parseResult.error });
   } catch (error) {
-    throw new Error('Error fetching metadata from Cinemeta', { cause: error });
+    throw new AppError('Error fetching metadata from Cinemeta', { cause: error });
   }
 }
 

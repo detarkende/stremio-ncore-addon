@@ -85,7 +85,13 @@ describe('HttpsService', () => {
   });
 
   it('should report an error when local keys are invalid', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ invalid: 'true' }));
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        privkey: '',
+        chain: '',
+        fullchain: '',
+      }),
+    );
 
     const app = new Hono().get('/', (c) => c.text('Hello, world!'));
     const serverOptions = new HttpsService().createServerOptions();
@@ -100,12 +106,21 @@ describe('HttpsService', () => {
     const url = `https://127-0-0-1.${env.LOCAL_IP_HOSTNAME}:${address.port}`;
 
     await expect(requestLocalServer(url)).rejects.toThrow();
-    expect(vi.mocked(logger).error).toHaveBeenCalledWith(
-      'Failed to parse local IP keys',
-      expect.objectContaining({
-        error: expect.any(Object),
-      }),
-    );
+    expect(vi.mocked(logger).error.mock.calls[0]).toMatchInlineSnapshot(`
+      [
+        "Failed to parse local IP keys",
+        [ZodError: [
+        {
+          "expected": "string",
+          "code": "invalid_type",
+          "path": [
+            "cert"
+          ],
+          "message": "Invalid input: expected string, received undefined"
+        }
+      ]],
+      ]
+    `);
     server.close();
   });
 
@@ -125,10 +140,7 @@ describe('HttpsService', () => {
 
     await expect(requestLocalServer(url)).rejects.toThrow();
     expect(vi.mocked(logger).error).toHaveBeenCalledWith(
-      'Failed to fetch local IP keys:',
-      expect.objectContaining({
-        error: 'network failure',
-      }),
+      'Failed to fetch local IP keys: network failure',
     );
     expect(vi.mocked(logger).error).toHaveBeenCalledWith('Local IP keys not available');
     server.close();
