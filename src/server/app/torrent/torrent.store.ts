@@ -212,6 +212,14 @@ export class TorrentStore {
         name: torrentsTable.name,
       })
       .from(torrentsTable)
+      .leftJoin(
+        usersTorrentsTable,
+        eq(torrentsTable.infoHash, usersTorrentsTable.torrentInfoHash),
+      )
+      .groupBy(torrentsTable.infoHash)
+      .having(
+        sql`max(${usersTorrentsTable.updatedAt}) IS NULL OR max(${usersTorrentsTable.updatedAt}) <= ${Date.now() - 2 * 60 * 60 * 1000}`,
+      )
       .all();
 
     return dbTorrents.filter(

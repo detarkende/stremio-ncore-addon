@@ -293,6 +293,9 @@ describe('TorrentStore', () => {
     it('returns torrents not required for seeding', async () => {
       const firstDbTorrent = createDbTorrent(firstSeed.seededTorrent, userId);
       const secondDbTorrent = createDbTorrent(secondSeed.seededTorrent, userId);
+      db.update(usersTorrentsTable)
+        .set({ updatedAt: sql`${Date.now() - 3 * 60 * 60 * 1000}` })
+        .run();
       vi.spyOn(ncoreService, 'getSeedRequiredNcoreInfoHashes').mockResolvedValue([
         firstDbTorrent.infoHash,
       ]);
@@ -306,12 +309,70 @@ describe('TorrentStore', () => {
         },
       ]);
     });
+
+    it('returns torrents with no watches or whose latest watch is at least two hours old', async () => {
+      const now = Date.now();
+      const cutoff = now - 2 * 60 * 60 * 1000;
+      const secondViewer = await createTestUser();
+      const torrents = [
+        'old',
+        'boundary',
+        'recent',
+        'multiple-viewers',
+        'no-viewers',
+        'no-viewers-seed-required',
+      ];
+      db.insert(torrentsTable)
+        .values(
+          torrents.map((infoHash) => ({
+            infoHash,
+            name: infoHash,
+            type: 'movie' as const,
+            bitfield: new Uint8Array(),
+            torrentFile: Buffer.alloc(0),
+            imdbId: 'tt1234567',
+          })),
+        )
+        .run();
+      db.insert(usersTorrentsTable)
+        .values([
+          { userId, torrentInfoHash: 'old', updatedAt: sql`${cutoff - 1}` },
+          { userId, torrentInfoHash: 'boundary', updatedAt: sql`${cutoff}` },
+          { userId, torrentInfoHash: 'recent', updatedAt: sql`${cutoff + 1}` },
+          { userId, torrentInfoHash: 'multiple-viewers', updatedAt: sql`${cutoff - 1}` },
+          {
+            userId: secondViewer.id,
+            torrentInfoHash: 'multiple-viewers',
+            updatedAt: sql`${cutoff + 1}`,
+          },
+        ])
+        .run();
+      vi.spyOn(ncoreService, 'getSeedRequiredNcoreInfoHashes').mockResolvedValue([
+        'no-viewers-seed-required',
+      ]);
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+
+      const unnecessaryTorrents = await torrentStore.getUnnecessaryTorrents();
+      nowSpy.mockRestore();
+
+      expect(unnecessaryTorrents).toHaveLength(3);
+      expect(unnecessaryTorrents).toEqual(
+        expect.arrayContaining([
+          { infoHash: 'boundary', name: 'boundary' },
+          { infoHash: 'old', name: 'old' },
+          { infoHash: 'no-viewers', name: 'no-viewers' },
+        ]),
+      );
+    });
   });
 
   describe('deleteUnnecessaryTorrents', () => {
     it('deletes torrents that are no longer required for seeding', async () => {
       const requiredTorrent = createDbTorrent(firstSeed.seededTorrent, userId);
       const unnecessaryTorrent = createDbTorrent(secondSeed.seededTorrent, userId);
+      db.update(usersTorrentsTable)
+        .set({ updatedAt: sql`${Date.now() - 3 * 60 * 60 * 1000}` })
+        .run();
       vi.spyOn(ncoreService, 'getSeedRequiredNcoreInfoHashes').mockResolvedValue([
         requiredTorrent.infoHash,
       ]);
@@ -347,6 +408,9 @@ describe('TorrentStore', () => {
     it('reports torrents that fail to delete and keeps their database records', async () => {
       const requiredTorrent = createDbTorrent(firstSeed.seededTorrent, userId);
       const unnecessaryTorrent = createDbTorrent(secondSeed.seededTorrent, userId);
+      db.update(usersTorrentsTable)
+        .set({ updatedAt: sql`${Date.now() - 3 * 60 * 60 * 1000}` })
+        .run();
       vi.spyOn(ncoreService, 'getSeedRequiredNcoreInfoHashes').mockResolvedValue([
         requiredTorrent.infoHash,
       ]);
