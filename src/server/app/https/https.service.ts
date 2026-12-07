@@ -40,7 +40,7 @@ export class HttpsService {
         return this.localIpDetails;
       }
       this.localIpDetailsFetchedAt = Date.now();
-      logger.info('Fetching local-ip keys');
+      logger.debug('Fetching local-ip keys');
       const req = await fetch(env.LOCAL_IP_KEYS_URL);
       const json = await req.json();
       const parseResult = localIpResponseSchema.safeParse(json);
@@ -48,7 +48,7 @@ export class HttpsService {
         logger.error('Failed to parse local IP keys', parseResult.error);
         return null;
       }
-      logger.info('Found local-ip keys');
+      logger.debug('Found local-ip keys');
       this.localIpDetails = parseResult.data;
       return parseResult.data;
     } catch (error) {
