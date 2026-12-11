@@ -24,12 +24,16 @@ export function useCookieAuth(
   return createMiddleware<CookieAuthEnv, '/:userId'>(async (c, next) => {
     const cookie = getCookie(c, SESSION_COOKIE_NAME);
     if (!cookie) {
-      throw new HTTPException(HttpStatusCode.UNAUTHORIZED);
+      // We don't throw an HTTPException because we don't want to log this as an error.
+      // This is a common and expected scenario when a user is not authenticated.
+      return c.text('Unauthorized', HttpStatusCode.UNAUTHORIZED);
     }
     const { session, user } = await validateSessionToken(cookie);
 
     if (!session || !user) {
-      throw new HTTPException(HttpStatusCode.UNAUTHORIZED);
+      // We don't throw an HTTPException because we don't want to log this as an error.
+      // This is a common and expected scenario when a user is not authenticated.
+      return c.text('Unauthorized', HttpStatusCode.UNAUTHORIZED);
     }
     const isAllowed =
       allow === 'anyUser' ||
