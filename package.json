@@ -37,6 +37,7 @@
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.2.0",
     "cron-validator": "^1.4.0",
+    "cronstrue": "^3.67.0",
     "drizzle-orm": "1.0.0-rc.4",
     "hono": "^4.13.20",
     "jsdom": "^31.0.1",

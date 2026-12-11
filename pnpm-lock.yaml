@@ -44,6 +44,9 @@ importers:
       cron-validator:
         specifier: ^1.4.0
         version: 1.4.0
+      cronstrue:
+        specifier: ^3.67.0
+        version: 3.67.0
       drizzle-orm:
         specifier: 1.0.0-rc.4
         version: 1.0.0-rc.4(@libsql/client@0.18.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(zod@4.6.7)
@@ -2987,6 +2990,10 @@ packages:
 
   cron-validator@1.4.0:
     resolution: {integrity: sha512-wGcJ9FCy65iaU6egSH8b5dZYJF7GU/3Jh06wzaT9lsa5dbqExjljmu+0cJ8cpKn+vUyZa/EM4WAxeLR6SypJXw==}
+
+  cronstrue@3.67.0:
+    resolution: {integrity: sha512-CiIfTGC0/MZTw8HRg7sKcsCcm8ao06Q3sAWJv+gPDygS2QTFpU5GQytm+mEzLNENuq686yOhi1IP1uaH275LpQ==}
+    hasBin: true
 
   cross-fetch-ponyfill@1.0.3:
     resolution: {integrity: sha512-uOBkDhUAGAbx/FEzNKkOfx3w57H8xReBBXoZvUnOKTI0FW0Xvrj3GrYv2iZXUqlffC1LMGfQzhmBM/ke+6eTDA==}
@@ -7383,6 +7390,8 @@ snapshots:
       uint8-util: 2.3.2
 
   cron-validator@1.4.0: {}
+
+  cronstrue@3.67.0: {}
 
   cross-fetch-ponyfill@1.0.3:
     dependencies:

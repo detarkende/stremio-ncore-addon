@@ -1,6 +1,7 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form';
 
 import { CheckboxField } from './fields/checkbox';
+import { CronField } from './fields/cron-field';
 import { MultiSelectField, SelectField } from './fields/select';
 import { TextField } from './fields/text-field';
 import { SubmitButton } from './submit-button';
@@ -14,6 +15,7 @@ const { useAppForm, withFieldGroup } = createFormHook({
     SelectField,
     MultiSelectField,
     CheckboxField,
+    CronField,
   },
   formComponents: {
     SubmitButton,

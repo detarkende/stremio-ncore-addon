@@ -36,7 +36,7 @@ export const AddonSettingsFields = withFieldGroup({
           {(enabled) =>
             enabled ? (
               <group.AppField name="deleteAfterHitnrun.cron">
-                {(field) => <field.TextField isRequired label="Cron schedule" />}
+                {(field) => <field.CronField />}
               </group.AppField>
             ) : null
           }
