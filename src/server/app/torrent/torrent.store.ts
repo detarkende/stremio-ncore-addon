@@ -228,6 +228,7 @@ export class TorrentStore {
   }
 
   public async deleteUnnecessaryTorrents(): Promise<DeleteUnnecessaryTorrentsResponse> {
+    logger.debug('Starting deletion of unnecessary torrents...');
     const unnecessaryTorrents = await this.getUnnecessaryTorrents();
     const results: DeleteUnnecessaryTorrentsResponse = { deleted: [], failed: [] };
     for (const torrent of unnecessaryTorrents) {
@@ -243,6 +244,9 @@ export class TorrentStore {
         results.failed.push({ torrent, error: error as Error });
       }
     }
+    logger.debug(
+      `Finished deletion of unnecessary torrents. Deleted: ${results.deleted.length}, Failed: ${results.failed.length}`,
+    );
     return results;
   }
 

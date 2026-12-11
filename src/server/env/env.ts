@@ -96,5 +96,5 @@ export function loadEnv(processEnv: NodeJS.ProcessEnv) {
   env = envParseResult.data;
   logger.setLogLevel(env.LOG_LEVEL);
 
-  logger.info('Environment variables parsed and loaded successfully.');
+  logger.debug('Environment variables parsed and loaded successfully.');
 }
