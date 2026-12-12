@@ -90,6 +90,22 @@ If you're not familiar with selfhosting, follow one of these guides:
 
 [If you know your way around selfhosting and Docker, follow this guide.](./docs/installation-guides/advanced/advanced.md)
 
+## TorBox
+
+Instead of downloading torrents on your own server, the addon can hand them to [TorBox](https://torbox.app) and stream from TorBox's servers.
+
+**Enabling it:** open **Settings** (or the setup page), set **Download target** to **TorBox** and paste your API key from [torbox.app/settings](https://torbox.app/settings). The key is checked when you save and is never shown again or included in stream links.
+
+**How it works:**
+
+- In the stream list, `⚡ TorBox` means TorBox already has the torrent and it plays instantly. `⏳ Downloads on TorBox first` means it hasn't been downloaded yet.
+- When you play a stream TorBox doesn't have yet, the addon uploads the nCore `.torrent` file to TorBox and Stremio plays a short "Downloading on TorBox" video. Try again after a few minutes.
+- Torrents are uploaded with seeding turned on, so TorBox seeds them back to nCore with your passkey.
+- Torrents already downloaded on your server keep seeding, whichever download target you choose.
+
+> [!WARNING]
+> TorBox seeds from a cluster of IP addresses, and nCore isn't on TorBox's list of verified private trackers. Using TorBox with nCore is at your own risk. Test it with a single torrent first.
+
 ## Roadmap
 
 - [x] Admin panel for torrents
