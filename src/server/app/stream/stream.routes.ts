@@ -9,7 +9,9 @@ import { getMimeType } from 'hono/utils/mime';
 
 import { useUrlTokenAuth } from '../auth/auth.middleware';
 import { useIsConfigured } from '../config/config.middleware';
+import { getTorboxApiKey } from '../config/config.utils';
 import { ncoreService } from '../ncore/index';
+import { torboxService } from '../torbox/index';
 import { type TorrentDetails, type ParsedTorrentFileDetails } from '../torrent/index';
 import { getOrAddTorrent, getTorrentFileSizes } from '../torrent/torrent.utils';
 import {
@@ -85,6 +87,21 @@ export const streamRoutes = new Hono()
 
       const addonUrl = getCurrentRequestUrl(c.req.url, c.var.config);
 
+      const isTorbox = c.var.config.downloadTarget === 'torbox';
+      let cachedOnTorbox = new Set<string>();
+      if (isTorbox) {
+        try {
+          cachedOnTorbox = await torboxService.checkCached(
+            getTorboxApiKey() ?? '',
+            torrentDetails.map((torrent) => torrent.infoHash),
+          );
+        } catch (error) {
+          logger.warn('Failed to check TorBox cache, listing streams as uncached', {
+            error,
+          });
+        }
+      }
+
       const streams = torrentDetails.map((torrent, i) =>
         convertTorrentToStream({
           torrent,
@@ -99,6 +116,9 @@ export const streamRoutes = new Hono()
           preferredLanguage: c.var.user.preferredLanguage,
           imdbId,
           type,
+          torbox: isTorbox
+            ? { isCached: cachedOnTorbox.has(torrent.infoHash.toLowerCase()) }
+            : undefined,
         }),
       );
 

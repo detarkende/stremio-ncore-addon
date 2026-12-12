@@ -73,6 +73,7 @@ export function convertTorrentToStream({
   preferredLanguage,
   type,
   imdbId,
+  torbox,
 }: {
   torrent: TorrentDetails;
   token: string;
@@ -82,6 +83,8 @@ export function convertTorrentToStream({
   addonUrl: string;
   type: StreamType;
   imdbId: string;
+  // Set when streams are played through TorBox
+  torbox?: { isCached: boolean };
 }): Stream {
   const description = getStreamDescription({
     fileName: file.name,
@@ -92,6 +95,7 @@ export function convertTorrentToStream({
     torrentLanguage: torrent.getLanguage(),
     resolution: torrent.displayResolution(torrent.getFileResolution(file.name)),
     seeders: torrent.getSeeders(),
+    torboxStatus: torbox ? (torbox.isCached ? 'cached' : 'uncached') : undefined,
   });
 
   const url = new URL(`${addonUrl}/api/auth/${token}/stream`);
@@ -101,12 +105,16 @@ export function convertTorrentToStream({
   url.searchParams.append('infoHash', torrent.infoHash);
   url.searchParams.append('filePath', file.path);
 
+  // With TorBox, Stremio must play the URL instead of using its own torrent engine
+  const torrentFields = torbox
+    ? {}
+    : { infoHash: torrent.infoHash, fileIdx: torrent.files.indexOf(file) };
+
   return {
-    infoHash: torrent.infoHash,
+    ...torrentFields,
     url: url.toString(),
     description,
-    fileIdx: torrent.files.indexOf(file),
-    name: 'stremio-ncore-addon',
+    name: torbox?.isCached ? 'stremio-ncore-addon ⚡' : 'stremio-ncore-addon',
     behaviorHints: {
       filename: file.name,
       bingeGroup: `stremio-ncore-addon/${torrent.sourceName}/${torrent.sourceId}`,
@@ -125,6 +133,7 @@ export function getStreamDescription({
   isSpeculated,
   resolution,
   seeders,
+  torboxStatus,
 }: {
   displayLanguage: Language;
   torrentLanguage: Language;
@@ -134,6 +143,7 @@ export function getStreamDescription({
   fileName: string;
   resolution: string;
   seeders: number;
+  torboxStatus?: 'cached' | 'uncached';
 }): string {
   const languageEmoji = languageEmojiMap[torrentLanguage];
   const fileSizeString = formatBytes(fileSize);
@@ -159,9 +169,22 @@ export function getStreamDescription({
         warningLine = `⚠️ Speculated source ⚠️\nThis might be a different torrent!\n`;
     }
   }
+  let torboxLine = '';
+  if (torboxStatus === 'cached') {
+    torboxLine = '⚡ TorBox\n';
+  } else if (torboxStatus === 'uncached') {
+    switch (displayLanguage) {
+      case Language.HU:
+        torboxLine = '⏳ Először letöltődik a TorBoxra\n';
+        break;
+      default:
+        torboxLine = '⏳ Downloads on TorBox first\n';
+    }
+  }
   const typeLine = `${languageEmoji} | ${resolution} | ${fileSizeString}\n`;
   const title = `${fileName}\n`;
   const seedersString = `⬆️ ${seeders}`;
-  const description = warningLine + recommendedLine + typeLine + title + seedersString;
+  const description =
+    torboxLine + warningLine + recommendedLine + typeLine + title + seedersString;
   return description;
 }

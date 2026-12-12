@@ -171,5 +171,66 @@ describe('Stream utils', () => {
       expect(stream.url).toContain('torrentSourceId=source-1');
       expect(stream.description).toContain('Recommended');
     });
+
+    function createTorboxStream(
+      isCached: boolean,
+      preferredLanguage: Language = Language.EN,
+    ) {
+      const file = {
+        name: 'Movie.720p.mkv',
+        path: 'Movie.720p.mkv',
+        length: 1024,
+        offset: 0,
+      } satisfies ParsedTorrentFileDetails;
+      const torrent = {
+        infoHash: 'abc123',
+        sourceId: 'source-1',
+        sourceName: 'ncore',
+        files: [file],
+        isSpeculated: false,
+        getLanguage: () => Language.EN,
+        getFileResolution: () => 'HD (720p)' as Resolution,
+        displayResolution: (resolution: Resolution) => resolution,
+        getSeeders: () => 42,
+      };
+      return convertTorrentToStream({
+        torrent: torrent as unknown as TorrentDetails,
+        token: 'token',
+        file,
+        isRecommended: true,
+        addonUrl: 'https://addon.example',
+        preferredLanguage,
+        type: StreamType.MOVIE,
+        imdbId: 'tt1234567',
+        torbox: { isCached },
+      });
+    }
+
+    it('torbox cached stream has no infoHash and has cached line', () => {
+      const stream = createTorboxStream(true);
+
+      expect(stream.infoHash).toBeUndefined();
+      expect(stream.fileIdx).toBeUndefined();
+      expect(stream.name).toBe('stremio-ncore-addon ⚡');
+      expect(stream.description?.startsWith('⚡ TorBox\n')).toBe(true);
+      expect(stream.url).toContain('/api/auth/token/stream');
+      expect(stream.url).toContain('infoHash=abc123');
+    });
+
+    it('torbox uncached stream has downloads-first line', () => {
+      const stream = createTorboxStream(false);
+
+      expect(stream.infoHash).toBeUndefined();
+      expect(stream.name).toBe('stremio-ncore-addon');
+      expect(stream.description?.startsWith('⏳ Downloads on TorBox first\n')).toBe(true);
+    });
+
+    it('uncached line in Hungarian', () => {
+      const stream = createTorboxStream(false, Language.HU);
+
+      expect(stream.description?.startsWith('⏳ Először letöltődik a TorBoxra\n')).toBe(
+        true,
+      );
+    });
   });
 });

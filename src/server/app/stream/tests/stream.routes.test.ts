@@ -11,6 +11,7 @@ import type {
 
 import type { NcoreTorrent } from '../../ncore';
 import { ncoreService } from '../../ncore';
+import { torboxService } from '../../torbox';
 import { torrentStore } from '../../torrent';
 import * as torrentFileUtils from '../../torrent/torrent-file.utils';
 import { StreamType } from '../stream.constants';
@@ -150,6 +151,76 @@ describe('Stream routes', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('GET /auth/:token/stream/:type/:imdbId in torbox mode', () => {
+    const mockTorrent: NcoreTorrent = {
+      type: 'movie',
+      torrent_id: '1234567',
+      release_name: 'The.Movie.2026.1080p.BluRay.x264',
+      imdb_id: 'tt1234567',
+      download_url: 'https://ncore.cc/torrents/download/1234567',
+      size: '1024',
+      category: 'hd_hun',
+      details_url: 'https://ncore.cc/torrents/details/1234567',
+      freeleech: true,
+      seeders: '100',
+      leechers: '10',
+      imdb_rating: '8.5',
+    };
+
+    async function listStreams() {
+      const user = await createTestUser();
+      getTorrentsForQuerySpy.mockResolvedValueOnce([mockTorrent]);
+      downloadAndParseTorrentSpy.mockResolvedValueOnce({
+        torrentBuffer: Buffer.from('mock torrent data'),
+        torrentFileData,
+      });
+      const response = await client.api.auth[':token'].stream[':type'][':imdbId'].$get({
+        param: { type: StreamType.MOVIE, imdbId: 'tt1234567', token: user.token },
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as {
+        streams: { infoHash?: string; description: string; url: string }[];
+      };
+    }
+
+    it('labels cached streams in torbox mode', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K' });
+      const checkCachedSpy = vi
+        .spyOn(torboxService, 'checkCached')
+        .mockResolvedValueOnce(new Set([torrentInfoHash]));
+
+      const { streams } = await listStreams();
+
+      expect(streams).toHaveLength(1);
+      expect(streams[0].infoHash).toBeUndefined();
+      expect(streams[0].description).toContain('⚡ TorBox');
+      expect(streams[0].url).not.toContain('K&');
+      expect(checkCachedSpy).toHaveBeenCalledExactlyOnceWith('K', [torrentInfoHash]);
+    });
+
+    it('still lists streams when checkCached fails', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K' });
+      vi.spyOn(torboxService, 'checkCached').mockRejectedValueOnce(new Error('down'));
+      const { logger } = await import('@server/logger');
+
+      const { streams } = await listStreams();
+
+      expect(streams).toHaveLength(1);
+      expect(streams[0].description).toContain('⏳ Downloads on TorBox first');
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it('local mode unchanged', async () => {
+      configureApp();
+      const checkCachedSpy = vi.spyOn(torboxService, 'checkCached');
+
+      const { streams } = await listStreams();
+
+      expect(streams[0].infoHash).toBe(torrentInfoHash);
+      expect(checkCachedSpy).not.toHaveBeenCalled();
     });
   });
 
