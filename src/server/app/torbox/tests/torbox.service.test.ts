@@ -58,10 +58,35 @@ describe('TorboxService', () => {
 
     it('returns null when torrent is missing', async () => {
       fetchMock.mockResolvedValueOnce(
-        Response.json({ success: false, error: 'DATABASE_ERROR', data: null }),
+        Response.json(
+          { success: true, error: 'ITEM_NOT_FOUND', data: null },
+          { status: 404 },
+        ),
       );
 
       expect(await service.getTorrent(apiKey, 1)).toBeNull();
+    });
+
+    it('throws on TorBox server errors instead of reporting the torrent missing', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { success: false, error: 'DATABASE_ERROR', data: null },
+          { status: 500 },
+        ),
+      );
+
+      await expect(service.getTorrent(apiKey, 1)).rejects.toThrow('DATABASE_ERROR');
+    });
+
+    it('throws when rate limited', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { success: false, error: 'RATE_LIMIT_EXCEEDED', data: null },
+          { status: 429 },
+        ),
+      );
+
+      await expect(service.getTorrent(apiKey, 1)).rejects.toThrow('RATE_LIMIT_EXCEEDED');
     });
   });
 
@@ -162,10 +187,78 @@ describe('TorboxService', () => {
       expect(await service.validateKey(apiKey)).toBe(false);
     });
 
+    it('throws when TorBox cannot verify the key right now', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { success: false, error: 'AUTH_UNAVAILABLE', data: null },
+          { status: 503 },
+        ),
+      );
+
+      await expect(service.validateKey(apiKey)).rejects.toThrow(
+        'Could not reach TorBox to verify the API key.',
+      );
+    });
+
+    it('returns false for BAD_TOKEN', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { success: false, error: 'BAD_TOKEN', data: null },
+          { status: 401 },
+        ),
+      );
+
+      expect(await service.validateKey(apiKey)).toBe(false);
+    });
+
     it('throws on network errors', async () => {
       fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
 
       await expect(service.validateKey(apiKey)).rejects.toThrow();
+    });
+  });
+
+  describe('getFinishedHashes', () => {
+    it('returns finished torrent hashes in lowercase', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          data: [
+            { id: 1, hash: 'AAA', name: 'a', download_finished: true, files: [] },
+            { id: 2, hash: 'BBB', name: 'b', download_finished: false, files: null },
+          ],
+        }),
+      );
+
+      expect(await service.getFinishedHashes(apiKey)).toEqual(new Set(['aaa']));
+      expect(new URL(getRequest().url).pathname).toBe('/v1/api/torrents/mylist');
+    });
+
+    it('returns an empty set when the account has no torrents', async () => {
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { success: true, error: 'ITEM_NOT_FOUND', data: null },
+          { status: 404 },
+        ),
+      );
+
+      expect(await service.getFinishedHashes(apiKey)).toEqual(new Set());
+    });
+  });
+
+  describe('timeouts', () => {
+    it('aborts slow TorBox requests', async () => {
+      const slowService = new TorboxService({ timeoutMs: 20 });
+      fetchMock.mockImplementationOnce(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          }),
+      );
+
+      await expect(slowService.checkCached(apiKey, ['aa'])).rejects.toThrow(
+        'TorBox request failed',
+      );
     });
   });
 

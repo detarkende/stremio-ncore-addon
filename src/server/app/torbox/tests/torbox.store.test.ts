@@ -102,6 +102,20 @@ describe('TorboxStore', () => {
     expect(getMapping()?.torboxId).toBe(9);
   });
 
+  it('does not re-upload when the TorBox lookup fails', async () => {
+    insertMapping(5);
+    vi.spyOn(torboxService, 'getTorrent').mockRejectedValue(
+      new AppError('TorBox failed to get torrent 5: RATE_LIMIT_EXCEEDED'),
+    );
+    const createTorrentSpy = vi.spyOn(torboxService, 'createTorrent');
+
+    await expect(store.ensureTorrent({ infoHash, torrentSourceId })).rejects.toThrow(
+      'RATE_LIMIT_EXCEEDED',
+    );
+    expect(createTorrentSpy).not.toHaveBeenCalled();
+    expect(getMapping()?.torboxId).toBe(5);
+  });
+
   it('reuses the existing TorBox torrent when createtorrent reports it already exists', async () => {
     vi.spyOn(torboxService, 'createTorrent').mockRejectedValue(
       new AppError('TorBox failed to add torrent "x": DOWNLOAD_EXISTS: already exists'),

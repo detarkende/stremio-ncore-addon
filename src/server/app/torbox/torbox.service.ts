@@ -7,6 +7,12 @@ import { fetch, FormData } from 'undici';
 import type { TorboxApiTorrent, TorboxResponse, TorboxTorrent } from './torbox.types';
 
 const CHECK_CACHED_CHUNK_SIZE = 100;
+const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_UPLOAD_TIMEOUT_MS = 30_000;
+// Errors TorBox uses when the token itself is bad (as opposed to TorBox being unavailable)
+const INVALID_KEY_ERRORS = new Set(['BAD_TOKEN', 'NO_AUTH']);
+// TorBox reports a missing item with this error code (sometimes with success: true)
+const ITEM_NOT_FOUND_ERRORS = new Set(['ITEM_NOT_FOUND', 'NOT_OWNER']);
 
 function mapTorrent(torrent: TorboxApiTorrent): TorboxTorrent {
   return {
@@ -26,15 +32,35 @@ function mapTorrent(torrent: TorboxApiTorrent): TorboxTorrent {
 }
 
 export class TorboxService {
+  private timeoutMs: number;
+  private uploadTimeoutMs: number;
+
+  constructor({
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    uploadTimeoutMs = DEFAULT_UPLOAD_TIMEOUT_MS,
+  }: { timeoutMs?: number; uploadTimeoutMs?: number } = {}) {
+    this.timeoutMs = timeoutMs;
+    this.uploadTimeoutMs = uploadTimeoutMs;
+  }
+
+  private isItemNotFound(body: TorboxResponse<unknown>): boolean {
+    return (
+      (body.success && body.data == null) ||
+      (body.error != null && ITEM_NOT_FOUND_ERRORS.has(body.error))
+    );
+  }
+
   private async request<T>(
     apiKey: string,
     path: string,
     {
       query = {},
       init = {},
+      timeoutMs = this.timeoutMs,
     }: {
       query?: Record<string, string>;
       init?: { method?: string; body?: FormData };
+      timeoutMs?: number;
     } = {},
   ): Promise<{ status: number; body: TorboxResponse<T> }> {
     const url = new URL(path, env.TORBOX_API_URL);
@@ -51,6 +77,7 @@ export class TorboxService {
       response = await fetch(url.toString(), {
         ...init,
         headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
       throw new AppError(`TorBox request failed: ${loggableUrl.pathname}`, {
@@ -81,14 +108,18 @@ export class TorboxService {
 
   public async validateKey(apiKey: string): Promise<boolean> {
     const { status, body } = await this.request<unknown>(apiKey, '/v1/api/user/me');
+    if (body.success) {
+      return true;
+    }
     if (
       status === HttpStatusCode.UNAUTHORIZED ||
-      status === HttpStatusCode.FORBIDDEN ||
-      !body.success
+      (body.error != null && INVALID_KEY_ERRORS.has(body.error))
     ) {
       return false;
     }
-    return true;
+    throw new AppError('Could not reach TorBox to verify the API key.', {
+      statusCode: HttpStatusCode.BAD_GATEWAY,
+    });
   }
 
   public async checkCached(apiKey: string, hashes: string[]): Promise<Set<string>> {
@@ -123,7 +154,7 @@ export class TorboxService {
     const { body } = await this.request<{ torrent_id: number; hash: string } | null>(
       apiKey,
       '/v1/api/torrents/createtorrent',
-      { init: { method: 'POST', body: form } },
+      { init: { method: 'POST', body: form }, timeoutMs: this.uploadTimeoutMs },
     );
     if (!body.success || !body.data) {
       this.throwTorboxError(`add torrent "${name}"`, body);
@@ -140,8 +171,11 @@ export class TorboxService {
       '/v1/api/torrents/mylist',
       { query: { id: `${torrentId}`, bypass_cache: 'true' } },
     );
-    if (!body.success || !body.data) {
+    if (this.isItemNotFound(body)) {
       return null;
+    }
+    if (!body.success || !body.data) {
+      this.throwTorboxError(`get torrent ${torrentId}`, body);
     }
     return mapTorrent(body.data);
   }
@@ -162,6 +196,24 @@ export class TorboxService {
       (torrent) => torrent.hash.toLowerCase() === infoHash.toLowerCase(),
     );
     return match ? mapTorrent(match) : null;
+  }
+
+  public async getFinishedHashes(apiKey: string): Promise<Set<string>> {
+    const { body } = await this.request<TorboxApiTorrent[] | null>(
+      apiKey,
+      '/v1/api/torrents/mylist',
+    );
+    if (this.isItemNotFound(body)) {
+      return new Set();
+    }
+    if (!body.success) {
+      this.throwTorboxError('list torrents', body);
+    }
+    return new Set(
+      (body.data ?? [])
+        .filter((torrent) => torrent.download_finished)
+        .map((torrent) => torrent.hash.toLowerCase()),
+    );
   }
 
   public async getDownloadLink(

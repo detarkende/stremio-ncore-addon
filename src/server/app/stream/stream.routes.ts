@@ -92,17 +92,23 @@ export const streamRoutes = new Hono()
       const addonUrl = getCurrentRequestUrl(c.req.url, c.var.config);
 
       const isTorbox = c.var.config.downloadTarget === 'torbox';
-      let cachedOnTorbox = new Set<string>();
+      const cachedOnTorbox = new Set<string>();
       if (isTorbox) {
-        try {
-          cachedOnTorbox = await torboxService.checkCached(
-            getTorboxApiKey() ?? '',
+        const apiKey = getTorboxApiKey() ?? '';
+        // Private torrents may not be in TorBox's shared cache, so also check the account
+        const results = await Promise.allSettled([
+          torboxService.checkCached(
+            apiKey,
             torrentDetails.map((torrent) => torrent.infoHash),
-          );
-        } catch (error) {
-          logger.warn('Failed to check TorBox cache, listing streams as uncached', {
-            error,
-          });
+          ),
+          torboxService.getFinishedHashes(apiKey),
+        ]);
+        for (const result of results) {
+          if (result.status === 'fulfilled') {
+            result.value.forEach((hash) => cachedOnTorbox.add(hash));
+          } else {
+            logger.warn('Failed to check TorBox availability', { error: result.reason });
+          }
         }
       }
 
@@ -154,6 +160,12 @@ export const streamRoutes = new Hono()
           infoHash,
           torrentSourceId,
         });
+        if (/^(failed|error)/i.test(torboxTorrent.downloadState)) {
+          throw new AppError(
+            `TorBox could not download "${torboxTorrent.name}": ${torboxTorrent.downloadState}`,
+            { statusCode: HttpStatusCode.BAD_GATEWAY },
+          );
+        }
         if (!torboxTorrent.downloadFinished) {
           logger.info(
             `TorBox is still downloading "${torboxTorrent.name}" (${Math.round(torboxTorrent.progress * 100)}%, ${torboxTorrent.downloadState})`,

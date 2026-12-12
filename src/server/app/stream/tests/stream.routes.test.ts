@@ -202,6 +202,32 @@ describe('Stream routes', () => {
       expect(checkCachedSpy).toHaveBeenCalledExactlyOnceWith('K', [torrentInfoHash]);
     });
 
+    it('labels torrents already finished in the TorBox account', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K' });
+      vi.spyOn(torboxService, 'checkCached').mockResolvedValueOnce(new Set());
+      vi.spyOn(torboxService, 'getFinishedHashes').mockResolvedValueOnce(
+        new Set([torrentInfoHash]),
+      );
+
+      const { streams } = await listStreams();
+
+      expect(streams[0].description).toContain('⚡ TorBox');
+    });
+
+    it('still uses the TorBox cache when the account lookup fails', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K' });
+      vi.spyOn(torboxService, 'checkCached').mockResolvedValueOnce(
+        new Set([torrentInfoHash]),
+      );
+      vi.spyOn(torboxService, 'getFinishedHashes').mockRejectedValueOnce(
+        new Error('down'),
+      );
+
+      const { streams } = await listStreams();
+
+      expect(streams[0].description).toContain('⚡ TorBox');
+    });
+
     it('still lists streams when checkCached fails', async () => {
       configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K' });
       vi.spyOn(torboxService, 'checkCached').mockRejectedValueOnce(new Error('down'));
@@ -283,6 +309,22 @@ describe('Stream routes', () => {
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toMatch(/\/torbox-downloading\.mp4$/);
       expect(getDownloadLinkSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns 502 when the TorBox download failed', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(
+        createTorboxTorrent({
+          downloadFinished: false,
+          downloadState: 'failed (no seeds)',
+          files: [],
+        }),
+      );
+
+      const response = await streamRoutes.request(getStreamUrl(user.token));
+
+      expect(response.status).toBe(502);
+      expect(await response.text()).toContain('failed (no seeds)');
     });
 
     it('returns 404 when no TorBox file matches', async () => {

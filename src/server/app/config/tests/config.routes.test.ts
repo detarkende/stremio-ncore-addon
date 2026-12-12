@@ -402,6 +402,25 @@ describe('Config Routes', () => {
       );
     });
 
+    it('returns 502 when TorBox cannot verify the key', async () => {
+      configureApp();
+      const { AppError } = await import('@server/utils/errors');
+      validateKeySpy.mockRejectedValueOnce(
+        new AppError('Could not reach TorBox to verify the API key.', {
+          statusCode: 502,
+        }),
+      );
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'torbox', torboxApiKey: 'K1' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(502);
+      expect(await response.text()).toBe('Could not reach TorBox to verify the API key.');
+      expect(getStoredConfig()?.downloadTarget).toBe('local');
+    });
+
     it('does not validate the key in local mode', async () => {
       configureApp();
 
