@@ -44,6 +44,9 @@ const envSchema = z
       description:
         'The URL where nCore can be reached. It is only adjustable, in case the nCore URL changes in the future. Defaults to https://ncore.pro.',
     }),
+    TORBOX_API_URL: z.string().url().default('https://api.torbox.app').meta({
+      description: 'The URL of the TorBox API. Defaults to https://api.torbox.app.',
+    }),
     CINEMETA_URL: z.string().url().default('https://v3-cinemeta.strem.io'),
     LOCAL_IP_HOSTNAME: z.string().default('local-ip.medicmobile.org'),
     LOCAL_IP_KEYS_URL: z.string().url().default('https://local-ip.medicmobile.org/keys'),
