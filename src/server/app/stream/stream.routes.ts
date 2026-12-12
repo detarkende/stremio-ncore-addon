@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
+import { db } from '@server/db';
 import { logger } from '@server/logger';
 import { HttpStatusCode } from '@server/types/http';
 import { AppError } from '@server/utils/errors';
@@ -11,8 +12,11 @@ import { useUrlTokenAuth } from '../auth/auth.middleware';
 import { useIsConfigured } from '../config/config.middleware';
 import { getTorboxApiKey } from '../config/config.utils';
 import { ncoreService } from '../ncore/index';
-import { torboxService } from '../torbox/index';
+import { torboxService, torboxStore } from '../torbox/index';
+import { TORBOX_PLACEHOLDER_PATH } from '../torbox/torbox.constants';
+import { findTorboxFile, getClientIp } from '../torbox/torbox.utils';
 import { type TorrentDetails, type ParsedTorrentFileDetails } from '../torrent/index';
+import { insertUserTorrentFileRecord } from '../torrent/torrent.db.utils';
 import { getOrAddTorrent, getTorrentFileSizes } from '../torrent/torrent.utils';
 import {
   listStreamsParamsSchema,
@@ -142,6 +146,30 @@ export const streamRoutes = new Hono()
           'Content-Length': `${fileSize}`,
           'Content-Type': getMimeType(filePath) || 'application/octet-stream',
         });
+      }
+
+      if (c.var.config.downloadTarget === 'torbox') {
+        insertUserTorrentFileRecord(db, { userId: c.var.user.id, infoHash });
+        const torboxTorrent = await torboxStore.ensureTorrent({
+          infoHash,
+          torrentSourceId,
+        });
+        if (!torboxTorrent.downloadFinished) {
+          logger.info(
+            `TorBox is still downloading "${torboxTorrent.name}" (${Math.round(torboxTorrent.progress * 100)}%, ${torboxTorrent.downloadState})`,
+          );
+          const addonUrl = getCurrentRequestUrl(c.req.url, c.var.config);
+          return c.redirect(`${addonUrl}${TORBOX_PLACEHOLDER_PATH}`, 302);
+        }
+        const torboxFile = findTorboxFile(torboxTorrent.files, filePath);
+        if (!torboxFile) {
+          throwFileNotFound({ infoHash, torrentName: torboxTorrent.name, filePath });
+        }
+        const downloadLink = await torboxService.getDownloadLink(
+          torboxStore.getApiKeyOrThrow(),
+          { torrentId: torboxTorrent.id, fileId: torboxFile.id, userIp: getClientIp(c) },
+        );
+        return c.redirect(downloadLink, 302);
       }
 
       const torrent = await getOrAddTorrent({

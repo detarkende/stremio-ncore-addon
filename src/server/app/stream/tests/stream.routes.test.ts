@@ -1,5 +1,5 @@
 import { db } from '@server/db';
-import { torrentsTable } from '@server/db/schema';
+import { torrentsTable, usersTorrentsTable } from '@server/db/schema';
 import { configureApp } from '@server/test-utils/config';
 import { createTestUser } from '@server/test-utils/users';
 import { onErrorHandler } from '@server/utils/errors';
@@ -11,7 +11,8 @@ import type {
 
 import type { NcoreTorrent } from '../../ncore';
 import { ncoreService } from '../../ncore';
-import { torboxService } from '../../torbox';
+import { torboxService, torboxStore } from '../../torbox';
+import type { TorboxTorrent } from '../../torbox';
 import { torrentStore } from '../../torrent';
 import * as torrentFileUtils from '../../torrent/torrent-file.utils';
 import { StreamType } from '../stream.constants';
@@ -221,6 +222,121 @@ describe('Stream routes', () => {
 
       expect(streams[0].infoHash).toBe(torrentInfoHash);
       expect(checkCachedSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('HEAD and GET /auth/:token/stream in torbox mode', () => {
+    const apiKey = 'TORBOX-SECRET-KEY';
+
+    function createTorboxTorrent(overrides: Partial<TorboxTorrent> = {}): TorboxTorrent {
+      return {
+        id: 42,
+        hash: torrentInfoHash,
+        name: torrentFileData.name,
+        downloadFinished: true,
+        progress: 1,
+        downloadState: 'uploading',
+        files: [
+          { id: 3, name: torrentFilePath, shortName: 'The.Movie.2026.mkv', size: 1024 },
+        ],
+        ...overrides,
+      };
+    }
+
+    beforeEach(() => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: apiKey });
+      getTorrentUrlByNcoreIdSpy.mockResolvedValue('https://ncore.test/torrent');
+      downloadAndParseTorrentSpy.mockResolvedValue({
+        torrentBuffer: Buffer.from('mock torrent data'),
+        torrentFileData,
+      });
+    });
+
+    it('redirects to TorBox CDN when download finished', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(createTorboxTorrent());
+      const getDownloadLinkSpy = vi
+        .spyOn(torboxService, 'getDownloadLink')
+        .mockResolvedValue('https://cdn.torbox/x');
+      const addTorrentSpy = vi.spyOn(torrentStore, 'addTorrent');
+
+      const response = await streamRoutes.request(getStreamUrl(user.token));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('https://cdn.torbox/x');
+      expect(getDownloadLinkSpy).toHaveBeenCalledWith(
+        apiKey,
+        expect.objectContaining({ torrentId: 42, fileId: 3 }),
+      );
+      expect(addTorrentSpy).not.toHaveBeenCalled();
+    });
+
+    it('redirects to placeholder while downloading', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(
+        createTorboxTorrent({ downloadFinished: false, progress: 0.3, files: [] }),
+      );
+      const getDownloadLinkSpy = vi.spyOn(torboxService, 'getDownloadLink');
+
+      const response = await streamRoutes.request(getStreamUrl(user.token));
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toMatch(/\/torbox-downloading\.mp4$/);
+      expect(getDownloadLinkSpy).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 when no TorBox file matches', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(
+        createTorboxTorrent({
+          files: [{ id: 9, name: 'Other/other.mkv', shortName: 'other.mkv', size: 5 }],
+        }),
+      );
+
+      const response = await streamRoutes.request(getStreamUrl(user.token));
+
+      expect(response.status).toBe(404);
+    });
+
+    it('records the user view in torbox mode', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(createTorboxTorrent());
+      vi.spyOn(torboxService, 'getDownloadLink').mockResolvedValue(
+        'https://cdn.torbox/x',
+      );
+
+      await streamRoutes.request(getStreamUrl(user.token));
+
+      const views = db.select().from(usersTorrentsTable).all();
+      expect(views).toEqual([
+        expect.objectContaining({ userId: user.id, torrentInfoHash: torrentInfoHash }),
+      ]);
+    });
+
+    it('never exposes the key', async () => {
+      const user = await createTestUser();
+      vi.spyOn(torboxStore, 'ensureTorrent').mockResolvedValue(
+        createTorboxTorrent({ downloadFinished: false }),
+      );
+
+      const response = await streamRoutes.request(getStreamUrl(user.token));
+
+      expect(response.headers.get('location')).not.toContain(apiKey);
+      expect(await response.text()).not.toContain(apiKey);
+    });
+
+    it('HEAD does not upload to TorBox', async () => {
+      const user = await createTestUser();
+      const ensureTorrentSpy = vi.spyOn(torboxStore, 'ensureTorrent');
+      vi.spyOn(torrentStore, 'getTorrent').mockResolvedValue(null);
+
+      const response = await streamRoutes.request(getStreamUrl(user.token), {
+        method: 'HEAD',
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Length')).toBe('1024');
+      expect(ensureTorrentSpy).not.toHaveBeenCalled();
     });
   });
 
