@@ -34,11 +34,13 @@
 ### Task 1: TorBox API client
 
 **Files:**
+
 - Create: `src/server/app/torbox/torbox.service.ts`, `src/server/app/torbox/torbox.types.ts`, `src/server/app/torbox/index.ts`
 - Modify: `src/server/env/env.ts` (add `TORBOX_API_URL: z.string().url().default('https://api.torbox.app')`)
 - Test: `src/server/app/torbox/tests/torbox.service.test.ts`
 
 **Interfaces:**
+
 - Produces (`torbox.types.ts`):
   - `TorboxFile = { id: number; name: string; shortName: string; size: number }`
   - `TorboxTorrent = { id: number; hash: string; name: string; downloadFinished: boolean; progress: number; downloadState: string; files: TorboxFile[] }`
@@ -67,11 +69,13 @@
 ### Task 2: Download target + API key in configuration
 
 **Files:**
+
 - Modify: `src/server/db/schema.ts`, `src/server/schemas/config.schema.ts`, `src/server/app/config/config.utils.ts`, `src/server/app/config/config.types.ts`, `src/server/app/config/config.routes.ts`, `src/server/test-utils/config.ts`
 - Create: migration via `pnpm migration:generate --name=torbox-target` (adds both columns and the `torbox_torrents` table from Task 3; generate once, after both schema edits are in. Do the Task 3 schema edit here too.)
 - Test: `src/server/app/config/tests/config.routes.test.ts`
 
 **Interfaces:**
+
 - Consumes: `torboxService.validateKey(apiKey)` (Task 1).
 - Produces:
   - `configurationTable.downloadTarget: text({ enum: ['local','torbox'] }).notNull().default('local')`, `configurationTable.torboxApiKey: text()` (nullable).
@@ -101,11 +105,13 @@
 ### Task 3: TorboxStore (infohash → TorBox torrent)
 
 **Files:**
+
 - Create: `src/server/app/torbox/torbox.store.ts`
 - Modify: `src/server/app/torbox/index.ts` (export `torboxStore`)
 - Test: `src/server/app/torbox/tests/torbox.store.test.ts`
 
 **Interfaces:**
+
 - Consumes: `torboxService` (Task 1), `torboxTorrentsTable` and `getTorboxApiKey()` (Task 2), `ncoreService.getTorrentUrlByNcoreId`, `downloadAndParseTorrent` from `src/server/app/torrent/torrent-file.utils.ts`.
 - Produces `class TorboxStore` with constructor `(torboxService: TorboxService, ncoreService: NcoreService)`, singleton `torboxStore`:
   - `ensureTorrent({ infoHash, torrentSourceId }): Promise<TorboxTorrent>`:
@@ -132,10 +138,12 @@
 ### Task 4: Stream list in TorBox mode
 
 **Files:**
+
 - Modify: `src/server/app/stream/stream.routes.ts`, `src/server/app/stream/stream.utils.ts`
 - Test: `src/server/app/stream/tests/stream.routes.test.ts`, `src/server/app/stream/tests/stream.utils.test.ts`
 
 **Interfaces:**
+
 - Consumes: `torboxService.checkCached`, `getTorboxApiKey()`, `c.var.config.downloadTarget` (set by `useIsConfigured`; check it exposes the config and otherwise use `getConfig()`).
 - Produces: `convertTorrentToStream` gains `torbox?: { isCached: boolean }`. When set, the returned stream omits `infoHash` and `fileIdx`, and `getStreamDescription` gets a `torboxStatus?: 'cached' | 'uncached'` parameter that prepends a line:
   - cached: EN `⚡ TorBox\n`, HU `⚡ TorBox\n`
@@ -156,11 +164,13 @@
 ### Task 5: Play via TorBox (redirect, placeholder, HEAD)
 
 **Files:**
+
 - Modify: `src/server/app/stream/stream.routes.ts`
 - Create: `src/server/app/torbox/torbox.utils.ts` (`findTorboxFile`, `getClientIp`), `src/client/public/torbox-downloading.mp4`
 - Test: `src/server/app/stream/tests/stream.routes.test.ts`, `src/server/app/torbox/tests/torbox.utils.test.ts`
 
 **Interfaces:**
+
 - Consumes: `torboxStore.ensureTorrent`, `torboxStore.getApiKeyOrThrow`, `torboxService.getDownloadLink` (Tasks 1 and 3), `insertUserTorrentFileRecord` (`src/server/app/torrent/torrent.db.utils.ts`), `getCurrentRequestUrl`.
 - Produces:
   - `findTorboxFile(files: TorboxFile[], filePath: string, size?: number): TorboxFile | null`. It tries an exact `name === filePath` match first. Next it tries `name` ending with `'/' + filePath`. Last, it accepts a file whose `shortName === basename(filePath)` and whose size matches `size` (when given). Otherwise it returns null.
@@ -190,10 +200,12 @@
 ### Task 6: Settings UI (setup + settings pages)
 
 **Files:**
+
 - Modify: `src/client/components/form/field-groups/addon-settings-fields.tsx`, `src/client/routes/setup.tsx`, `src/client/routes/_configured/_authenticated/settings/-components/config-settings-form.tsx`
 - Test: `src/client/components/form/field-groups/addon-settings-fields.test.tsx` (new, browser vitest like `form-fields.test.tsx`)
 
 **Interfaces:**
+
 - Consumes: the schema fields `downloadTarget` and `torboxApiKey`, and `Configuration.hasTorboxApiKey` (Task 2, via `@server/exports`). Make sure `downloadTargetValues` is exported there.
 - Produces: `AddonSettingsFields` default values gain `downloadTarget: 'local'` and `torboxApiKey: ''`, plus a new prop `hasTorboxApiKey?: boolean`.
   - **Download target:** a select labelled "Download target", with options "Local (this server)" / "TorBox", using the existing `field.SelectField`.
@@ -214,6 +226,7 @@
 ### Task 7: README + end-to-end acceptance
 
 **Files:**
+
 - Modify: `README.md` (new "TorBox" section under Features/Setup)
 
 - [ ] **Step 1:** Write the README section:

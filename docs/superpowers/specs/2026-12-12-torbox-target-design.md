@@ -110,6 +110,7 @@ fall back to re-upload. Concurrent plays of the same infohash share one in-fligh
 ### Play (`GET /api/auth/:token/stream?...`)
 
 In `torbox` mode:
+
 1. Record the user↔torrent view (`insertUserTorrentFileRecord`), as today.
 2. Find the TorBox torrent (mapping table → `mylist`), else download the `.torrent` from
    nCore (existing `downloadAndParseTorrent`) and `createTorrent` with `seed=2`,
