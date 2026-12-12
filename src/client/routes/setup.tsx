@@ -122,6 +122,8 @@ function RouteComponent() {
                   localIp: 'localIp',
                   remoteUrl: 'remoteUrl',
                   deleteAfterHitnrun: 'deleteAfterHitnrun',
+                  downloadTarget: 'downloadTarget',
+                  torboxApiKey: 'torboxApiKey',
                 }}
               />
             </div>

@@ -1,4 +1,11 @@
+import type { DownloadTarget } from '@server/exports';
+
 import { withFieldGroup } from '../index';
+
+const downloadTargetOptions: { label: string; value: DownloadTarget }[] = [
+  { label: 'Local (this server)', value: 'local' },
+  { label: 'TorBox', value: 'torbox' },
+];
 
 export const AddonSettingsFields = withFieldGroup({
   defaultValues: {
@@ -8,9 +15,11 @@ export const AddonSettingsFields = withFieldGroup({
       enabled: true,
       cron: '0 2 * * *',
     },
+    downloadTarget: 'local' as DownloadTarget,
+    torboxApiKey: '',
   },
-  props: {},
-  render: function AddonSettingsFields({ group }) {
+  props: {} as { hasTorboxApiKey?: boolean },
+  render: function AddonSettingsFields({ group, hasTorboxApiKey }) {
     return (
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
         <group.AppField name="localIp">
@@ -37,6 +46,35 @@ export const AddonSettingsFields = withFieldGroup({
             enabled ? (
               <group.AppField name="deleteAfterHitnrun.cron">
                 {(field) => <field.TextField isRequired label="Cron schedule" />}
+              </group.AppField>
+            ) : null
+          }
+        </group.Subscribe>
+        <group.AppField name="downloadTarget">
+          {(field) => (
+            <field.SelectField
+              isRequired
+              label="Download target"
+              options={downloadTargetOptions}
+            />
+          )}
+        </group.AppField>
+        <group.Subscribe selector={(state) => state.values.downloadTarget}>
+          {(downloadTarget) =>
+            downloadTarget === 'torbox' ? (
+              <group.AppField name="torboxApiKey">
+                {(field) => (
+                  <field.TextField
+                    isRequired={!hasTorboxApiKey}
+                    type="password"
+                    label="TorBox API key"
+                    description={
+                      hasTorboxApiKey
+                        ? 'A key is saved. Leave empty to keep it.'
+                        : 'Find it at torbox.app/settings.'
+                    }
+                  />
+                )}
               </group.AppField>
             ) : null
           }
