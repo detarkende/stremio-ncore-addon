@@ -18,10 +18,13 @@ export class TorboxStore {
   // Torrents currently being added to TorBox. Prevents concurrent duplicate uploads.
   private pendingTorrents = new Map<string, Promise<TorboxTorrent>>();
 
-  constructor(
-    private torboxService: TorboxService,
-    private ncoreService: NcoreService,
-  ) {}
+  private torboxService: TorboxService;
+  private ncoreService: NcoreService;
+
+  constructor(torboxService: TorboxService, ncoreService: NcoreService) {
+    this.torboxService = torboxService;
+    this.ncoreService = ncoreService;
+  }
 
   public getApiKeyOrThrow(): string {
     const apiKey = getTorboxApiKey();
