@@ -29,6 +29,8 @@ export function ConfigSettingsForm({ config }: { config: Configuration }) {
         enabled: config.deleteAfterHitnrun,
         cron: config.deleteAfterHitnrunCron,
       },
+      downloadTarget: config.downloadTarget,
+      torboxApiKey: '',
     },
     onSubmit: async ({ value }) => {
       try {

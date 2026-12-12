@@ -21,6 +21,8 @@ describe('Config Utils', () => {
         deleteAfterHitnrun: false,
         deleteAfterHitnrunCron: '0 2 * * *',
         remoteUrl: null,
+        downloadTarget: 'local',
+        hasTorboxApiKey: false,
       });
     });
 
@@ -40,6 +42,8 @@ describe('Config Utils', () => {
         remoteUrl: 'https://example.com',
         deleteAfterHitnrun: true,
         deleteAfterHitnrunCron: '30 3 * * *',
+        downloadTarget: 'local',
+        hasTorboxApiKey: false,
       });
     });
   });
@@ -53,15 +57,19 @@ describe('Config Utils', () => {
           enabled: false,
           cron: '',
         },
+        downloadTarget: 'local',
+        torboxApiKey: '',
       };
 
-      const insertObject = configRequestToInsertStatement(request);
+      const insertObject = configRequestToInsertStatement(request, null);
 
       expect(insertObject).toEqual({
         remoteUrl: 'https://example.com',
         localIp: '192.168.1.15',
         deleteAfterHitnrun: false,
         deleteAfterHitnrunCron: '',
+        downloadTarget: 'local',
+        torboxApiKey: null,
       });
     });
   });

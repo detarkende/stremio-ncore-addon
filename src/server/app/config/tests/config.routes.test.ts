@@ -10,6 +10,7 @@ import { testClient } from 'hono/testing';
 import type { MockInstance } from 'vitest';
 
 import { ncoreService } from '../../ncore/index';
+import { torboxService } from '../../torbox/index';
 import { configRoutes } from '../config.routes';
 import { deleteOldTorrentsScheduler } from '../config.schedule';
 
@@ -70,7 +71,8 @@ describe('Config Routes', () => {
       expect(response.status).toBe(200);
 
       const body = await response.json();
-      expect(body).toEqual(expect.objectContaining(testConfig));
+      const { torboxApiKey: _torboxApiKey, ...publicTestConfig } = testConfig;
+      expect(body).toEqual(expect.objectContaining(publicTestConfig));
       expect(body).toHaveProperty('remoteUrl');
     });
   });
@@ -94,7 +96,7 @@ describe('Config Routes', () => {
       expect(response.status).toBe(200);
 
       const body = await response.json();
-      expect(body).toEqual({ isNcoreOk: true });
+      expect(body).toEqual({ isNcoreOk: true, isTorboxOk: null });
     });
 
     it('should report an issue when nCore is not accessible', async () => {
@@ -110,6 +112,7 @@ describe('Config Routes', () => {
       const body = await response.json();
       expect(body).toEqual({
         isNcoreOk: false,
+        isTorboxOk: null,
       });
     });
   });
@@ -134,6 +137,8 @@ describe('Config Routes', () => {
             enabled: true,
             cron: '0 0 * * *',
           },
+          downloadTarget: 'local',
+          torboxApiKey: '',
         },
       });
 
@@ -160,6 +165,8 @@ describe('Config Routes', () => {
         localIp: '192.168.1.15',
         deleteAfterHitnrun: true,
         deleteAfterHitnrunCron: '0 0 * * *',
+        downloadTarget: 'local',
+        torboxApiKey: null,
       });
     });
 
@@ -182,6 +189,8 @@ describe('Config Routes', () => {
             enabled: true,
             cron: '0 0 * * *',
           },
+          downloadTarget: 'local',
+          torboxApiKey: '',
         },
       });
       expect(response.status).toBe(400);
@@ -206,6 +215,8 @@ describe('Config Routes', () => {
             enabled: true,
             cron: '0 0 * * *',
           },
+          downloadTarget: 'local',
+          torboxApiKey: '',
         },
       });
       expect(response.status).toBe(400);
@@ -234,6 +245,8 @@ describe('Config Routes', () => {
             enabled: true,
             cron: '0 0 * * *',
           },
+          downloadTarget: 'local',
+          torboxApiKey: '',
         },
       });
 
@@ -268,6 +281,8 @@ describe('Config Routes', () => {
               enabled: true,
               cron: '30 2 * * *',
             },
+            downloadTarget: 'local',
+            torboxApiKey: '',
           },
         },
         { headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` } },
@@ -280,11 +295,196 @@ describe('Config Routes', () => {
         localUrl: 'https://192-168-1-11.local-ip.medicmobile.org:3443',
         deleteAfterHitnrun: true,
         deleteAfterHitnrunCron: '30 2 * * *',
+        downloadTarget: 'local',
+        hasTorboxApiKey: false,
       });
       expect(scheduleSpy).toHaveBeenCalled();
 
       const configs = db.select().from(configurationTable).all();
       expect(configs.length).toBe(1);
+    });
+  });
+  describe('TorBox settings', () => {
+    let validateKeySpy: MockInstance<(apiKey: string) => Promise<boolean>>;
+    beforeEach(() => {
+      validateKeySpy = vi.spyOn(torboxService, 'validateKey');
+    });
+
+    const baseUpdate = {
+      localIp: '192.168.1.11',
+      remoteUrl: '',
+      deleteAfterHitnrun: { enabled: false, cron: '0 2 * * *' },
+    };
+
+    async function adminHeaders() {
+      const { token } = await createTestUserWithSession({ role: UserRole.ADMIN });
+      return { headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` } };
+    }
+
+    function getStoredConfig() {
+      return db.select().from(configurationTable).get();
+    }
+
+    it('GET /config never returns torboxApiKey', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'SECRET' });
+      const { token } = await createTestUserWithSession();
+
+      const response = await client.api.config.$get(
+        {},
+        { headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` } },
+      );
+      const body = await response.json();
+
+      expect(body).not.toHaveProperty('torboxApiKey');
+      expect(body).toEqual(
+        expect.objectContaining({ downloadTarget: 'torbox', hasTorboxApiKey: true }),
+      );
+      expect(JSON.stringify(body)).not.toContain('SECRET');
+    });
+
+    it('PUT saves torbox target with valid key', async () => {
+      configureApp();
+      validateKeySpy.mockResolvedValueOnce(true);
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'torbox', torboxApiKey: 'K1' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(200);
+      expect(JSON.stringify(await response.json())).not.toContain('K1');
+      expect(getStoredConfig()).toEqual(
+        expect.objectContaining({ downloadTarget: 'torbox', torboxApiKey: 'K1' }),
+      );
+      expect(validateKeySpy).toHaveBeenCalledWith('K1');
+    });
+
+    it('keeps existing key when update omits it', async () => {
+      configureApp({ torboxApiKey: 'K1' });
+      validateKeySpy.mockResolvedValueOnce(true);
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'torbox', torboxApiKey: '' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(200);
+      expect(getStoredConfig()?.torboxApiKey).toBe('K1');
+      expect(validateKeySpy).toHaveBeenCalledWith('K1');
+    });
+
+    it('rejects torbox target without any key', async () => {
+      configureApp();
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'torbox', torboxApiKey: '' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe('TorBox API key is required.');
+      expect(getStoredConfig()?.downloadTarget).toBe('local');
+    });
+
+    it('rejects invalid key', async () => {
+      configureApp();
+      validateKeySpy.mockResolvedValueOnce(false);
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'torbox', torboxApiKey: 'BAD' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe('Invalid TorBox API key.');
+      expect(getStoredConfig()).toEqual(
+        expect.objectContaining({ downloadTarget: 'local', torboxApiKey: null }),
+      );
+    });
+
+    it('does not validate the key in local mode', async () => {
+      configureApp();
+
+      const response = await client.api.config.$put(
+        { json: { ...baseUpdate, downloadTarget: 'local', torboxApiKey: '' } },
+        await adminHeaders(),
+      );
+
+      expect(response.status).toBe(200);
+      expect(validateKeySpy).not.toHaveBeenCalled();
+    });
+
+    it('POST setup with torbox target validates key', async () => {
+      validateKeySpy.mockResolvedValueOnce(false);
+
+      const response = await client.api.config.$post({
+        json: {
+          ...baseUpdate,
+          downloadTarget: 'torbox',
+          torboxApiKey: 'BAD',
+          admin: {
+            username: 'adminUser',
+            password: 'testpassword',
+            preferredLanguage: Language.EN,
+            preferredResolutions: [Resolution.R1080P],
+          },
+        },
+      });
+
+      expect(response.status).toBe(400);
+      expect(await response.text()).toBe('Invalid TorBox API key.');
+      expect(db.select().from(configurationTable).all().length).toBe(0);
+    });
+
+    it('POST setup with torbox target saves key', async () => {
+      validateKeySpy.mockResolvedValueOnce(true);
+
+      const response = await client.api.config.$post({
+        json: {
+          ...baseUpdate,
+          downloadTarget: 'torbox',
+          torboxApiKey: 'K1',
+          admin: {
+            username: 'adminUser',
+            password: 'testpassword',
+            preferredLanguage: Language.EN,
+            preferredResolutions: [Resolution.R1080P],
+          },
+        },
+      });
+
+      expect(response.status).toBe(201);
+      expect(getStoredConfig()).toEqual(
+        expect.objectContaining({ downloadTarget: 'torbox', torboxApiKey: 'K1' }),
+      );
+    });
+
+    it('issues reports isTorboxOk null in local mode', async () => {
+      configureApp();
+      vi.spyOn(ncoreService, 'isNcoreAccessible').mockResolvedValueOnce(true);
+      const { token } = await createTestUserWithSession();
+
+      const response = await client.api.config.issues.$get(
+        {},
+        { headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` } },
+      );
+
+      expect(await response.json()).toEqual({ isNcoreOk: true, isTorboxOk: null });
+      expect(validateKeySpy).not.toHaveBeenCalled();
+    });
+
+    it('issues reports isTorboxOk false when validateKey throws', async () => {
+      configureApp({ downloadTarget: 'torbox', torboxApiKey: 'K1' });
+      vi.spyOn(ncoreService, 'isNcoreAccessible').mockResolvedValueOnce(true);
+      validateKeySpy.mockRejectedValueOnce(new Error('down'));
+      const { token } = await createTestUserWithSession();
+
+      const response = await client.api.config.issues.$get(
+        {},
+        { headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` } },
+      );
+
+      expect(await response.json()).toEqual({ isNcoreOk: true, isTorboxOk: false });
     });
   });
 });

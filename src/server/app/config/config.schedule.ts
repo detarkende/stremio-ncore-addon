@@ -1,11 +1,11 @@
-import type { Configuration } from '@server/app/config/config.types';
+import type { ConfigurationResponse } from '@server/app/config/config.types';
 import type { ScheduledTask } from 'node-cron';
 import nodeCron from 'node-cron';
 
 export class DeleteOldTorrentsScheduler {
   private task: ScheduledTask | null = null;
 
-  public schedule(config: Configuration | null, fn: () => void) {
+  public schedule(config: ConfigurationResponse | null, fn: () => void) {
     if (!config) {
       return;
     }

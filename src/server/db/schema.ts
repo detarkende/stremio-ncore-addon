@@ -1,3 +1,4 @@
+import { downloadTargetValues } from '@server/app/config/config.constants';
 import { streamTypeValues } from '@server/app/stream/stream.constants';
 import { languageValues, userRoleValues } from '@server/app/user/user.constants';
 import type { Language, Resolution, UserRole } from '@server/app/user/user.types';
@@ -17,6 +18,8 @@ export const configurationTable = snakeCase.table('configuration', {
   remoteUrl: text(),
   deleteAfterHitnrun: integer({ mode: 'boolean' }).notNull().default(false),
   deleteAfterHitnrunCron: text().notNull().default('0 2 * * *'),
+  downloadTarget: text({ enum: downloadTargetValues }).notNull().default('local'),
+  torboxApiKey: text(),
 });
 
 export const usersTable = snakeCase.table(
@@ -44,6 +47,14 @@ export const torrentsTable = snakeCase.table('torrents', {
   bitfield: blob({ mode: 'buffer' }).$type<Uint8Array>().notNull(),
   torrentFile: blob({ mode: 'buffer' }).$type<Buffer>().notNull(),
   imdbId: text().notNull(),
+});
+
+export const torboxTorrentsTable = snakeCase.table('torbox_torrents', {
+  infoHash: text().primaryKey(),
+  torboxId: integer().notNull(),
+  createdAt: integer({ mode: 'timestamp' })
+    .notNull()
+    .default(sql`(unixepoch('subsec') * 1000)`),
 });
 
 export const usersTorrentsTable = snakeCase.table(

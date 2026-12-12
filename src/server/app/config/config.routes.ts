@@ -2,7 +2,11 @@ import { zValidator } from '@hono/zod-validator';
 import { db } from '@server/db';
 import { usersTable } from '@server/db/schema';
 import { configurationTable } from '@server/db/schema';
-import { createConfigSchema, updateConfigSchema } from '@server/schemas/config.schema';
+import {
+  createConfigSchema,
+  updateConfigSchema,
+  type UpdateConfigRequest,
+} from '@server/schemas/config.schema';
 import { HttpStatusCode } from '@server/types/http';
 import { AppError } from '@server/utils/errors';
 import { eq } from 'drizzle-orm';
@@ -11,11 +15,39 @@ import { HTTPException } from 'hono/http-exception';
 
 import { useCookieAuth } from '../auth';
 import { ncoreService } from '../ncore/index';
+import { torboxService } from '../torbox/index';
 import { torrentStore } from '../torrent/index';
 import { createUserRequestToInsertStatement } from '../user/user.utils';
 import { useIsConfigured } from './config.middleware';
 import { deleteOldTorrentsScheduler } from './config.schedule';
-import { configRequestToInsertStatement, getConfig } from './config.utils';
+import {
+  configRequestToInsertStatement,
+  getConfig,
+  getTorboxApiKey,
+} from './config.utils';
+
+/**
+ * Throws a 400 when the TorBox target is selected without a valid key.
+ */
+async function assertTorboxKeyIsValid(
+  request: Pick<UpdateConfigRequest, 'downloadTarget' | 'torboxApiKey'>,
+  existingTorboxApiKey: string | null,
+): Promise<void> {
+  if (request.downloadTarget !== 'torbox') {
+    return;
+  }
+  const apiKey = request.torboxApiKey || existingTorboxApiKey;
+  if (!apiKey) {
+    throw new HTTPException(HttpStatusCode.BAD_REQUEST, {
+      message: 'TorBox API key is required.',
+    });
+  }
+  if (!(await torboxService.validateKey(apiKey))) {
+    throw new HTTPException(HttpStatusCode.BAD_REQUEST, {
+      message: 'Invalid TorBox API key.',
+    });
+  }
+}
 
 export const configRoutes = new Hono()
   .basePath('/api')
@@ -47,10 +79,11 @@ export const configRoutes = new Hono()
         message: 'Username is already taken.',
       });
     }
+    await assertTorboxKeyIsValid(configRequest, null);
     try {
       db.transaction((tx) => {
         tx.insert(configurationTable)
-          .values(configRequestToInsertStatement(configRequest))
+          .values(configRequestToInsertStatement(configRequest, null))
           .run();
         tx.insert(usersTable)
           .values([createUserRequestToInsertStatement({ user: admin, isAdmin: true })])
@@ -75,10 +108,12 @@ export const configRoutes = new Hono()
     zValidator('json', updateConfigSchema),
     async (c) => {
       const data = c.req.valid('json');
+      const existingTorboxApiKey = getTorboxApiKey();
+      await assertTorboxKeyIsValid(data, existingTorboxApiKey);
       try {
         await db
           .update(configurationTable)
-          .set(configRequestToInsertStatement(data))
+          .set(configRequestToInsertStatement(data, existingTorboxApiKey))
           .where(eq(configurationTable.id, 1))
           .returning();
 
@@ -95,7 +130,15 @@ export const configRoutes = new Hono()
   )
   .get('/config/issues', useCookieAuth(), async (c) => {
     const isNcoreOk = await ncoreService.isNcoreAccessible();
+    let isTorboxOk: boolean | null = null;
+    const torboxApiKey = getTorboxApiKey();
+    if (getConfig()?.downloadTarget === 'torbox') {
+      isTorboxOk = torboxApiKey
+        ? await torboxService.validateKey(torboxApiKey).catch(() => false)
+        : false;
+    }
     return c.json({
       isNcoreOk,
+      isTorboxOk,
     });
   });

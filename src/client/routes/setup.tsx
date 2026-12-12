@@ -8,6 +8,7 @@ import { handleHttpError } from '@client/utils/http';
 import { Card, Form, toast } from '@heroui/react';
 import {
   createConfigSchema,
+  type DownloadTarget,
   Language,
   Resolution,
   type CreateConfigRequest,
@@ -68,6 +69,8 @@ function RouteComponent() {
         enabled: true,
         cron: '0 2 * * *',
       },
+      downloadTarget: 'local' as DownloadTarget,
+      torboxApiKey: '',
       admin: {
         username: '',
         password: '',
